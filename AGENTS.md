@@ -1,85 +1,30 @@
-# Sablja Manga Reader App — project instructions
+# Sablja Manga Reader App — Agent Instructions
 
-These rules are non-negotiable. They exist because the same source bugs kept coming back.
+## Token, Output & Git Rules
+- **Replies:** after code work, 1–3 lines (changed files, check result, bug/blocker); no tool narration or diffs. Questions get a direct, complete answer.
+- **Quiet commands:** cap output (`| Select-Object -Last 20`). Don't re-read a file just edited. No subagents unless asked.
+- **Targeted reads only:** Never read files >25 KB whole (`sources.py` 40 KB, `ui/reader.py` 35 KB)—grep symbol/section first and read ±60 lines. **Never** read `assets.py` (62 KB base64 icon—edit `tools/make_icon.py` instead) or `data/` / `dist/` / `build/`.
+- **Never delete or rewrite `data\`** (`db.json`, `cache\`, `gifs\`, `backups\`, `update.json`).
+- **Fast quiet verification:** Run both checks after code/JSON edits; **never** run `build.ps1` or `make_setup.ps1` unless explicitly asked:
+  ```powershell
+  .venv\Scripts\python -m compileall -q main.py config.py storage.py sources.py downloads.py desktop.py stats.py updater.py ui
+  .venv\Scripts\python -c "import json; json.load(open('sources.json', encoding='utf-8'))"
+  ```
+- **Git:** Commit with the configured git author (check `git config user.name` is `Sabljarevic`; never change it); never force-push. Always ask before committing or tagging.
 
-## Source implementation checklist
+## File Map (Python + Flet 1.1.2, Windows-only, v2.1.1+)
+- `main.py` — Entry point: cache trim + `ft.run(ui.app.main)`
+- `config.py` — `BASE`, `DATA`, `DB_FILE`, defaults, `APP_VERSION`, `REPO_URL`, `UPDATE_ASSET`
+- `storage.py` — Atomic `db.json` load/save (`.tmp` + `os.replace`), backups, update state
+- `sources.py` & `sources.json` — `Source` HTTP/pacing/429 backoff, selector engine, `api:` adapters (`webtoons`, `fanfox`, `mangahub`), worker pool `bg()`, `rebuild_sources()`. **`sources.json` is the only file edited to add/fix selector sources** (hot-reloaded).
+- `downloads.py`, `desktop.py`, `stats.py`, `updater.py` — CBZ downloader; `pystray` tray/toasts + PIN hash + `norm_title`; daily reading log/streaks; SHA-256 GitHub release updater
+- `ui/` — `app.py` (shell, nav rail, keys, PIN, `prevent_close` quit saves `db.json`), `core.py` (theme, `sources.Q` UI pump, `thumb`/`cover_image`), `library.py`, `history.py`, `ratings.py`, `browse.py`, `details.py`, `reader.py`, `downloads_view.py`, `settings.py`, `updates.py`, `gifs.py` + `gif_lines.py` (rail anime GIFs; prep via `tools/prep_gifs.py`; never bring back 3D/sprite mascots)
 
-Every new source must pass all of these before it is added to `sources.json`:
+## Flet 1.1.2 & UI Invariants
+- **Threading:** Workers never touch controls—post to `sources.Q` (`sources.bg`, `core.post`) and call `core.dirty()` / `app.pump.mark()` (one `page.update()` per batch). Never test `control.page` (raises when unmounted); read button labels via `.content`.
+- **Card grids:** `ft.GridView` with `max_extent` from `DENSITY` (S/M/L) and `child_aspect_ratio=0.69`. Page appends add controls to the existing grid—never rebuild the whole grid or bump the view generation counter on append. Cards come strictly from listing HTML via `ui/core.py` thumbnail pipeline (zero per-card HTTP requests).
+- **Reader chapter picker (`ui/reader.py`, key `C`):** Must stay usable on 1,000+ chapters—lazy `ft.ListView` with fixed `item_extent` (never eager heavyweight widgets per chapter) + auto-focused chapter-number Enter jump (inline error on missing chapter, never auto-close).
 
-1. **Pagination is mandatory.**
-   - Never add `"single_page": true` to a listing unless page 2 genuinely has no different
-     results. “The first page has enough cards” is not a reason.
-   - Verify page 1 and page 2 return **different** titles. Pagination URL shapes differ:
-     `?page=2`, `/{page}.htm`, `/popular-manga/{page}`, etc. Use the site’s real shape.
-   - The app loads the next page automatically near the bottom (`load_more`). If a source
-     says “End of results” after the first screen, pagination was configured wrong.
-
-2. **Test the whole chain live**, not just the listing selectors:
-   - listing page 1 and page 2
-   - search
-   - details page
-   - full chapter list (not only recent chapters)
-   - chapter page-image URLs (download the first image and check HTTP 200 + an image
-     content type)
-
-3. **Cards must be cheap.**
-   - Build cards only from the listing page. Never make one request per card for genres,
-     descriptions, or details.
-   - Use the site’s real cover URL, and prefer a smaller CDN/thumbnail variant when one
-     exists. If the listing emits broken local cover paths, use `cover_rewrite` to point at
-     the site’s working CDN copy instead of letting every card retry a 404.
-   - Covers load through the thumbnail pipeline in `ui/core.py`; do not bypass it.
-
-4. **18+ sources always go last.**
-   - In `sources.json`, every entry with `"nsfw": true` belongs after every regular source.
-   - `rebuild_sources()` also sorts NSFW sources last, so file order cannot break this.
-
-5. **Reader navigation must stay usable on 1,000+ chapter titles.**
-   - The chapter picker (C in the reader, `ui/reader.py`) is a lazy `ft.ListView` with a fixed
-     `item_extent`, never one heavyweight widget per chapter built up front.
-   - It must keep a direct “type a chapter number and press Enter” path, with focus in that field
-     when the picker opens. If the number does not exist, show a small inline error instead of
-     closing the picker.
-
-6. **Do not re-add MangaDex** to the bundled list. It was removed for broken/empty entries,
-   mixed languages, and missing chapters.
-
-### Known pagination shapes
-
-- **MangaDoom:** `/popular-manga?page={page}` (the homepage is not paginated).
-- **ReadManga:** `/browse?page={page}` and `/browse/latest-manga?page={page}`
-  (`/browse/hot-manga` reshuffles between requests, so page 2 overlaps page 1).
-- **MangaTown:** `/hot/romance/{page}.htm` (page 1 is `1.htm`).
-
-## Card grid rules
-
-- Grids are `ft.GridView` with `max_extent` from `DENSITY` (S / M / L) and `child_aspect_ratio=0.69`;
-  the column count follows the real width. Don't build fixed-size rows by hand.
-- Appending a page adds controls to the existing grid. Never rebuild the whole grid to append, and
-  never bump the view's generation counter for an append (that drops the tail of the last page).
-- Cards come only from listing HTML; cover thumbnails go through `ui/core.py` (`thumb`, `cover_image`).
-
-## Verification commands
-
-```powershell
-.venv\Scripts\python -m compileall -q main.py config.py storage.py sources.py downloads.py desktop.py stats.py updater.py ui
-python -c "import json; json.load(open('sources.json', encoding='utf-8'))"
-```
-
-Live source test (from the repo root):
-
-```powershell
-.venv\Scripts\python -c "import sources as S; S.rebuild_sources(); print([s.name for s in S.SOURCES.values()])"
-```
-
-When a source is changed, test page 1 and page 2 explicitly and compare the returned URLs.
-
-## Build workflow
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .uild.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\make_setup.ps1
-```
-
-`build.ps1` runs `flet pack` (exe + `sources.json` in `dist\`). The installer is a separate step;
-`dist\SabljaMangaReaderApp-Setup.exe` is not refreshed by `build.ps1` alone.
+## On-Demand Task Guides (Read ONLY When Needed)
+- Adding, fixing, or testing manga sources (`sources.json` / `sources.py` / `autoprobe.py`) -> `.agents/skills/manga-sources/SKILL.md`
+- Building `.exe` / NSIS installer / cutting a release -> `.agents/skills/release/SKILL.md`
