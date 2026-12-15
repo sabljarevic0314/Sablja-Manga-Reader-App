@@ -2,6 +2,7 @@
 Settings allows it; Settings → Updates has a manual check. The installed copy downloads the installer,
 verifies it, backs up db.json and closes so the installer can replace the exe."""
 
+import os
 import subprocess
 import sys
 import time
@@ -138,7 +139,10 @@ class Updates:
         try:
             # Started through a short-lived cmd so the installer isn't in this app's process tree:
             # it tree-kills SabljaMangaReaderApp.exe (/T) and must never take itself down with it.
-            subprocess.Popen(["cmd", "/c", "start", "", path], creationflags=subprocess.CREATE_NO_WINDOW)
+            # Without the reset, the reinstalled exe inherits this run's PyInstaller variables and
+            # looks for Python in our deleted temp folder ("Failed to load Python DLL").
+            subprocess.Popen(["cmd", "/c", "start", "", path], creationflags=subprocess.CREATE_NO_WINDOW,
+                             env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
         except Exception as ex:
             log_error("start installer", ex)
             self.say(f"Couldn't start the installer: {str(ex)[:100]} (file: {path})")

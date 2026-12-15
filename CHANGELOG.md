@@ -3,6 +3,12 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.1.3 — 2026-12-15
+
+### Fixed
+
+- The app no longer fails with "Failed to load Python DLL" when it is restarted after an in-app update.
+
 ## 2.1.2 — 2026-12-15
 
 ### Fixed
