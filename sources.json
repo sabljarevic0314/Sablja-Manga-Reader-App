@@ -324,6 +324,7 @@
       "id": "mangadoom",
       "name": "MangaDoom",
       "base_url": "https://manga-doom.com",
+      "impersonate": "firefox",
       "tags": [
         ".manga-info .dl-horizontal a[href*='/category/']"
       ],
