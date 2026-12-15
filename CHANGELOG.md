@@ -14,6 +14,7 @@ All notable changes to Sablja Reader are listed here. The app version is shown i
 
 - The installer tells Windows to reload icons, so shortcuts do not keep showing the previous app icon after an
   upgrade.
+- MangaDoom loads again instead of showing HTTP error 403 (added to the 2.1.1 installer on 2026-12-15).
 
 ## 2.1.0 — 2026-11-24
 
