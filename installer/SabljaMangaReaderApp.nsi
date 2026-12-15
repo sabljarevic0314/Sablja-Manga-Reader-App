@@ -43,6 +43,12 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+Function .onInit
+  ; An in-app update passes the old app's PyInstaller variables down to "Start app" on the last page,
+  ; which then fails with "Failed to load Python DLL". This also covers updates from older versions.
+  System::Call 'kernel32::SetEnvironmentVariable(t "PYINSTALLER_RESET_ENVIRONMENT", t "1")'
+FunctionEnd
+
 Section "Sablja Manga Reader App" SecMain
   SetShellVarContext current
   ; A running copy would lock the exe. Ask it to close first (it saves db.json on the way out), then
