@@ -472,6 +472,202 @@
       }
     },
     {
+      "id": "readcomicsonline",
+      "name": "ReadComicsOnline",
+      "base_url": "https://readcomicsonline.lol",
+      "tags": [
+        "div.flex-wrap.gap-6 a[href^='/genre/']"
+      ],
+      "popular": {
+        "url": "/comics?sort=popular",
+        "item": "a.group[href^='/comic/']:has(h3)",
+        "title": "h3",
+        "link": "self",
+        "cover": "img",
+        "single_page": true
+      },
+      "latest": {
+        "url": "/comics?sort=updated"
+      },
+      "search": {
+        "url": "/search?q={query}&page={page}",
+        "item": "a.group[href^='/comic/']:has(h3)",
+        "title": "h3",
+        "link": "self",
+        "cover": "img"
+      },
+      "details": {
+        "title": "h1",
+        "description": "h2:-soup-contains('Summary') + p",
+        "cover": "img[alt$='cover'][src*='/covers']"
+      },
+      "chapters": {
+        "item": "a[data-smartlink='strong'][href^='/comic/']",
+        "newest_first": true,
+        "title_pattern": "^(?:.*?\\s(?=#|Issue #|Annual|TPB|_?Collection))?(.*?)\\s*(?:\\d{4}-\\d{2}-\\d{2})?$"
+      },
+      "pages": {
+        "script_regex": "\\\\\"pages\\\\\":(\\[\\{.*?\\}\\])"
+      }
+    },
+    {
+      "id": "asurascans",
+      "name": "Asura Scans",
+      "base_url": "https://asurascans.com",
+      "url_rewrite": [
+        [
+          "(/comics/[^/]+?)-[0-9a-f]{8}(?=/|$)",
+          "\\1"
+        ]
+      ],
+      "tags": [
+        "a[href^='/browse?genres=']"
+      ],
+      "popular": {
+        "url": "/browse/comics?sort=popular&page={page}",
+        "item": "div.series-card",
+        "title": "h3",
+        "link": "a[href^='/comics/']",
+        "cover": "img"
+      },
+      "latest": {
+        "url": "/browse/comics?sort=latest&page={page}"
+      },
+      "search": {
+        "url": "/browse/comics?search={query}&page={page}",
+        "item": "div.series-card",
+        "title": "h3",
+        "link": "a[href^='/comics/']",
+        "cover": "img"
+      },
+      "details": {
+        "title": "h1",
+        "description": "meta[name='description']",
+        "cover": "img[src*='/covers/']"
+      },
+      "chapters": {
+        "item": "a.group[href*='/chapter/']",
+        "newest_first": true,
+        "title_pattern": "^(Chapter\\s*[\\d.]+)"
+      },
+      "pages": {
+        "image": "img[data-page-index]",
+        "attr": [
+          "src"
+        ]
+      }
+    },
+    {
+      "id": "flamecomics",
+      "name": "Flame Comics",
+      "base_url": "https://flamecomics.xyz",
+      "tags": [
+        "a[href^='/genre/']"
+      ],
+      "popular": {
+        "url": "/browse",
+        "item": "div.mantine-Group-root:has(> div[class*='DescSeriesCard-module'])",
+        "title": "a[class*='__title']",
+        "cover": "img",
+        "cover_rewrite": [
+          [
+            "([?&]w=)\\d+",
+            "\\g<1>384"
+          ]
+        ],
+        "single_page": true
+      },
+      "latest": {
+        "url": "/",
+        "item": "div[class*='chapterCardContainer']",
+        "title": "h3 a"
+      },
+      "search": {
+        "url": "/browse",
+        "local_filter": true,
+        "item": "div.mantine-Group-root:has(> div[class*='DescSeriesCard-module'])",
+        "title": "a[class*='__title']",
+        "cover": "img",
+        "cover_rewrite": [
+          [
+            "([?&]w=)\\d+",
+            "\\g<1>384"
+          ]
+        ],
+        "single_page": true
+      },
+      "details": {
+        "title": "h1",
+        "description": "meta[name='description']",
+        "cover": "img[class*='SeriesPage'][class*='__cover']"
+      },
+      "chapters": {
+        "item": "a[class*='chapterWrapper']",
+        "newest_first": true,
+        "title_pattern": "^(Chapter\\s*[\\d.]+)"
+      },
+      "pages": {
+        "image": "img[src*='/uploads/images/series/']",
+        "attr": [
+          "src"
+        ]
+      }
+    },
+    {
+      "id": "kingofshojo",
+      "name": "Kingofshojo",
+      "base_url": "https://kingofshojo.com",
+      "tags": [
+        "a[href*='/genres/'][rel='tag']"
+      ],
+      "popular": {
+        "url": "/manga/?page={page}&order=popular",
+        "item": "div.bsx",
+        "title": "div.tt",
+        "link": "a",
+        "cover": "img",
+        "cover_rewrite": [
+          [
+            "resize=\\d+,\\d+",
+            "resize=300,500"
+          ]
+        ]
+      },
+      "latest": {
+        "url": "/manga/?page={page}&order=update"
+      },
+      "search": {
+        "url": "/page/{page}/?s={query}",
+        "item": "div.bsx",
+        "title": "div.tt",
+        "link": "a",
+        "cover": "img",
+        "cover_rewrite": [
+          [
+            "resize=\\d+,\\d+",
+            "resize=300,500"
+          ]
+        ]
+      },
+      "details": {
+        "title": "h1.entry-title",
+        "description": "div[itemprop='description']",
+        "cover": "div.thumb img"
+      },
+      "chapters": {
+        "item": "#chapterlist li a",
+        "newest_first": true,
+        "title_pattern": "^(.*?)\\s*(?:[A-Z][a-z]+ \\d{1,2}, \\d{4})?$"
+      },
+      "pages": {
+        "image": "#readerarea img",
+        "attr": [
+          "data-src",
+          "src"
+        ]
+      }
+    },
+    {
       "id": "pornhwaz",
       "name": "Pornhwaz",
       "nsfw": true,

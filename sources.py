@@ -235,6 +235,11 @@ def _js_unpack(text):
     return p
 
 
+def norm_words(s):
+    """Lower-case words without punctuation, for matching a query against titles."""
+    return re.findall(r"\w+", re.sub(r"['’]", "", s.lower()))
+
+
 class Source:
     def __init__(self, d):
         self.d, self.id, self.name = d, d["id"], d["name"]
@@ -331,6 +336,17 @@ class Source:
     def abs(self, u):
         return urljoin(self.base + "/", u) if u else ""
 
+    def page_url(self, u):
+        """Series/chapter link with the source's `url_rewrite` applied.
+
+        Some sites put a rotating build hash in every link; dropping it keeps the URLs
+        saved in the library valid.
+        """
+        u = self.abs(u)
+        for pat, rep in self.d.get("url_rewrite", []):
+            u = re.sub(pat, rep, u)
+        return u
+
     # ---- capabilities ----
     def kinds(self):
         if self.api in ("mangadex", "webtoons"):
@@ -408,7 +424,7 @@ class Source:
                 title = str(t.get(c["title_attr"]))
             elif title.endswith(("...", "…")) and t is not None and t.get("title"):
                 title = str(t.get("title"))
-            u = self.abs(href(link))
+            u = self.page_url(href(link))
             if not title or not u or u in seen:
                 continue
             seen.add(u)
@@ -419,6 +435,9 @@ class Source:
                 cover = re.sub(pat, rep, cover)
             out.append({"title": title, "url": u, "cover": cover, "source": self.id,
                         "genres": self._tag_list(it, c.get("tags"))})
+        if key == "search" and c.get("local_filter"):  # site has no server-side search
+            words = norm_words(query)
+            out = [x for x in out if all(w in " ".join(norm_words(x["title"])) for w in words)]
         listing_cache_put(ck, out)
         return out
 
@@ -428,7 +447,7 @@ class Source:
             return chs
         pat = re.compile(c["title_pattern"]) if c.get("title_pattern") else None
         for it in soup.select(c["item"]):
-            u = self.abs(href(it))
+            u = self.page_url(href(it))
             if not u or u in seen:
                 continue
             seen.add(u)
@@ -491,7 +510,7 @@ class Source:
         out, seen = [], set()
         if p.get("script_regex"):  # image list stored in a <script> array
             m = re.search(p["script_regex"], self.get(url).text, re.S)
-            for u in re.findall(r"""['"](https?://[^'"]+)['"]""", m.group(1)) if m else []:
+            for u in re.findall(r"""['"](https?://[^'"\\]+)\\?['"]""", m.group(1)) if m else []:
                 if u not in seen:
                     seen.add(u)
                     out.append(u)

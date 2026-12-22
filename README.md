@@ -133,7 +133,8 @@ source is always listed last. **Settings → Sources** shows or hides each one a
 without restarting.
 
 The bundled list includes WEBTOON (official API) and selector-based sources such as **MangaHub**,
-**FanFox**, **MangaDoom**, **ReadManga** and **MangaTown**. Requests are paced per site, and HTTP 429
+**FanFox**, **MangaDoom**, **ReadManga**, **MangaTown**, **ReadComicsOnline**, **Asura Scans**,
+**Flame Comics** and **Kingofshojo**. Requests are paced per site, and HTTP 429
 responses honour `Retry-After`. `curl_cffi` (bundled) gives a browser-like connection for sites that
 check it, such as MangaHub. Sites change their HTML regularly; if one stops working, its selectors in
 `sources.json` are the first place to look. MangaDex is not bundled (mixed languages, broken entries).
