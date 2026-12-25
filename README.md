@@ -59,6 +59,8 @@ open it on a specific source. Turn that off in **Settings → Look**.
 
 * **Sources** — browse one source at a time (popular / latest, genre filter where the source has one,
   *Shuffle* for a random page, *Load more*).
+* **Loved** — pages and double spreads you pressed the heart on in the reader.
+* **Import** — your own CBZ / CBR files, grouped into series by file name.
 * **Search** — searches every enabled source at once.
 * **Random** — rolls six random titles, optionally from one source, with your earlier rolls below.
 

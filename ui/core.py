@@ -18,7 +18,8 @@ import time
 import flet as ft
 from PIL import Image, ImageOps
 
-from sources import IMG_POOL, PAGE_POOL, Q, SOURCES
+import enhance
+from sources import IMG_POOL, LOCAL, PAGE_POOL, Q, SOURCES
 from storage import DB, S, cache_path, log_error, save_db_soon
 
 ACCENT = "#5fd0c2"
@@ -197,6 +198,8 @@ def thumb_cached(url, w, h):
 def thumb(src, url, w, h, cb, alive=None):
     """Cover as a small cropped JPEG file; cb(path or None) runs on the UI loop. Duplicate requests
     for the same thumbnail share one download."""
+    if url and url.startswith("cbz|"):
+        src = LOCAL                         # cover inside one of your own files
     if not src or not url:
         cb(None)
         return
@@ -250,6 +253,19 @@ def page_parts(src, url, alive=None):
     with Image.open(p) as im:
         w, h = im.size
         fmt = (im.format or "").upper()
+        look = enhance.current()
+        tag = "" if getattr(im, "is_animated", False) else enhance.tag(look)
+        if tag:
+            # Adjusted as a whole page before splitting, so the pieces never differ at the seams.
+            step = SPLIT_H if h > SPLIT_MIN and h > 2.5 * w else h
+            parts = [(f"{p}{tag}.s{i}.jpg", w, min(step, h - y)) for i, y in enumerate(range(0, h, step))]
+            if not all(os.path.exists(f) for f, _, _ in parts):
+                out = enhance.apply(im, look)
+                for i, (f, _, bh) in enumerate(parts):
+                    tmp = f"{f}.{threading.get_ident()}.part"
+                    out.crop((0, i * step, w, i * step + bh)).save(tmp, "JPEG", quality=92)
+                    os.replace(tmp, f)
+            return parts
         if h > SPLIT_MIN and h > 2.5 * w:
             parts = []
             for i, y in enumerate(range(0, h, SPLIT_H)):

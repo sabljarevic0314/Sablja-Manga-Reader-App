@@ -989,59 +989,6 @@
           "src"
         ]
       }
-    },
-    {
-      "id": "pornhwahub",
-      "name": "PornhwaHub",
-      "nsfw": true,
-      "base_url": "https://pornhwahub.com",
-      "tags": [
-        "div.chips a"
-      ],
-      "popular": {
-        "url": "/type/manhwa?page={page}",
-        "item": "a.card",
-        "title": "b",
-        "cover": "img",
-        "cover_attr": [
-          "data-src",
-          "src"
-        ],
-        "link": "self"
-      },
-      "search": {
-        "url": "/search?q={query}",
-        "item": "a.card",
-        "title": "b",
-        "cover": "img",
-        "cover_attr": [
-          "data-src",
-          "src"
-        ],
-        "link": "self",
-        "single_page": true
-      },
-      "details": {
-        "title": "h1",
-        "description": ".synopsis",
-        "cover": "img.cover",
-        "cover_attr": [
-          "data-src",
-          "src"
-        ]
-      },
-      "chapters": {
-        "item": "div.chlist a.ch",
-        "title_pattern": "^(.*?)\\s*(?:\\d{4}-\\d{2}-\\d{2})?$",
-        "newest_first": true
-      },
-      "pages": {
-        "image": "div.reader img",
-        "attr": [
-          "data-src",
-          "src"
-        ]
-      }
     }
   ]
 }

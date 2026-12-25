@@ -9,19 +9,23 @@ import flet as ft
 from assets import make_icon, make_icon_file
 from config import DATA
 from desktop import HAVE_TRAY, Tray, pin_ok
-from sources import SOURCES, rebuild_sources
+import localfiles
+from sources import DETAIL_POOL, SOURCES, bg, rebuild_sources
 from storage import DB, S, log_error, pkey, save_db
 
 from .core import Keep, Pump, apply_theme, muted, post, setv
 from .gifs import GifSpot
+from .keys import action_for
 from .updates import Updates
 
 NAV = [("Library", ft.Icons.COLLECTIONS_BOOKMARK_OUTLINED, ft.Icons.COLLECTIONS_BOOKMARK),
        ("History", ft.Icons.HISTORY, ft.Icons.HISTORY),
        ("Rating", ft.Icons.STAR_OUTLINE, ft.Icons.STAR),
+       ("Loved", ft.Icons.FAVORITE_BORDER, ft.Icons.FAVORITE),
        ("Sources", ft.Icons.EXPLORE_OUTLINED, ft.Icons.EXPLORE),
        ("Search", ft.Icons.SEARCH, ft.Icons.SEARCH),
        ("Random", ft.Icons.CASINO_OUTLINED, ft.Icons.CASINO),
+       ("Import", ft.Icons.FILE_OPEN_OUTLINED, ft.Icons.FILE_OPEN),
        ("Downloads", ft.Icons.DOWNLOAD_OUTLINED, ft.Icons.DOWNLOAD)]
 RAIL_W = 88
 APP = None            # the running App (handy for tests)
@@ -118,7 +122,9 @@ class App:
         from .details import DetailsView
         from .downloads_view import DownloadsView
         from .history import HistoryView
+        from .imports import ImportView
         from .library import LibraryView
+        from .loved import LovedView
         from .ratings import RatingView
         from .reader import ReaderView
         from .settings import SettingsView
@@ -131,15 +137,15 @@ class App:
         if not os.path.exists(logo):
             make_icon(128).resize((64, 64)).save(logo)
         self.views = {"Library": LibraryView(self), "History": HistoryView(self), "Rating": RatingView(self),
-                      "Sources": SourcesView(self), "Search": SearchView(self), "Random": RandomView(self),
-                      "Downloads": DownloadsView(self), "Settings": SettingsView(self), "Details": DetailsView(self),
+                      "Loved": LovedView(self), "Sources": SourcesView(self), "Search": SearchView(self), "Random": RandomView(self),
+                      "Import": ImportView(self), "Downloads": DownloadsView(self), "Settings": SettingsView(self), "Details": DetailsView(self),
                       "Reader": ReaderView(self)}
         self.rail = ft.NavigationRail(
             selected_index=0, label_type=ft.NavigationRailLabelType.ALL, min_width=RAIL_W,
             destinations=[ft.NavigationRailDestination(icon=i, selected_icon=si, label=l) for l, i, si in NAV],
             on_change=lambda e: self.show(NAV[e.control.selected_index][0]),
             leading=ft.Container(ft.Image(src=logo, width=40, height=40), padding=ft.Padding.only(top=10, bottom=6)),
-            bgcolor=ft.Colors.TRANSPARENT, expand=True)
+            bgcolor=ft.Colors.TRANSPARENT, scrollable=True, expand=True)
         self.gif = GifSpot(self, RAIL_W, 96)
         self.side = ft.Container(ft.Column([self.rail, self.gif.control], spacing=0), width=RAIL_W)
         self.title = ft.Text("", size=22, weight=ft.FontWeight.BOLD)
@@ -147,7 +153,7 @@ class App:
         self.header = ft.Container(ft.Row([
             ft.WindowDragArea(ft.Container(self.title, padding=ft.Padding.only(left=4)), expand=True),
             self.header_extra,
-            ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen (F11)", on_click=lambda e: self.toggle_full()),
+            ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.toggle_full()),
             ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip="Settings", on_click=lambda e: self.show("Settings")),
         ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding.only(left=16, right=10, top=6, bottom=2))
@@ -214,12 +220,14 @@ class App:
     def on_key(self, e: ft.KeyboardEvent):
         self.note_activity()
         k = e.key
+        if self.cur == "Settings" and not self._locked and self.views["Settings"].take_key(k):
+            return
         if k == S("panic_key"):
             self.panic()
             return
         if self._locked:
             return
-        if k == "F11":
+        if action_for(k) == "full":
             self.toggle_full()
             return
         v = self.views.get(self.cur)
@@ -420,8 +428,29 @@ class App:
     def open_manga(self, m, resume=False):
         self.views["Details"].open(m, resume)
 
-    def open_chapter(self, m, chs, idx, restart=False):
-        self.views["Reader"].open(m, chs, idx, restart)
+    def open_chapter(self, m, chs, idx, restart=False, at=None):
+        self.views["Reader"].open(m, chs, idx, restart, at)
+
+    def open_spot(self, m, ch_url, page):
+        """Open one page of a chapter (from Loved)."""
+        src = localfiles if m["source"] == localfiles.LOCAL_ID else SOURCES.get(m["source"])
+        self._spot = tok = object()
+        cur = self.cur
+
+        def got(info, err):
+            if self._spot is not tok or self.cur != cur:
+                return                                   # you went somewhere else meanwhile
+            chs = (info or {}).get("chapters") or []
+            idx = next((i for i, c in enumerate(chs) if c["url"] == ch_url), None)
+            if idx is None:
+                self.toast("Couldn't load this series" if err or not chs else "This chapter is no longer listed", error=True)
+                return
+            self.open_chapter(m, chs, idx, at=page)
+        if src is None:
+            self.toast("This source is no longer available", error=True)
+            return
+        self.toast("Opening…")
+        bg(lambda: src.details(m["url"]), got, pool=DETAIL_POOL)
 
 
 async def main(page: ft.Page):

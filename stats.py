@@ -70,6 +70,28 @@ def week(today=None):
     return [(today - _dt.timedelta(days=i), day(today - _dt.timedelta(days=i))) for i in range(6, -1, -1)]
 
 
+def days(n, today=None):
+    """The last n days, oldest first: [(date, row)]."""
+    today = today or _dt.date.today()
+    return [(today - _dt.timedelta(days=i), day(today - _dt.timedelta(days=i))) for i in range(n - 1, -1, -1)]
+
+
+def totals():
+    log = [r for r in (DB.get("log") or {}).values()]
+    act = [r for r in log if active(r)]
+    return {"sec": sum(r.get("sec", 0) for r in log), "ch": sum(r.get("ch", 0) for r in log),
+            "pg": sum(r.get("pg", 0) for r in log), "days": len(act),
+            "avg": sum(r.get("sec", 0) for r in act) / len(act) if act else 0}
+
+
+def by_weekday():
+    """Seconds read per weekday, Monday first."""
+    out = [0] * 7
+    for k, r in (DB.get("log") or {}).items():
+        out[_dt.date.fromisoformat(k).weekday()] += r.get("sec", 0)
+    return out
+
+
 def goals():
     return {"ch": max(1, int(S("goal_chapters"))), "sec": max(60, int(S("goal_minutes")) * 60)}
 

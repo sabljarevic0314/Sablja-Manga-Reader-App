@@ -3,6 +3,25 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.4.0 — 2026-12-26
+
+### Added
+
+- Loved: press the heart in the reader (L) to keep a page or a double spread; the new Loved tab shows them all.
+- Import: read your own CBZ and CBR files (also ZIP, RAR, CB7 and 7Z). Your files are never changed.
+- Image enhancement in the reader (E): clean up faded scans, sharpness, brightness, contrast, color and more.
+- Statistics in History: reading time per day, weekday, series and source.
+- History: select several or all series and remove them at once, with undo.
+- Keyboard shortcuts can be changed in Settings.
+
+### Fixed
+
+- Fake entries left on sites by security scanners no longer show up in listings.
+
+### Removed
+
+- PornhwaHub (too slow).
+
 ## 2.3.0 — 2026-12-25
 
 ### Added

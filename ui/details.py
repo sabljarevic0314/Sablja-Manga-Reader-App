@@ -5,6 +5,7 @@ import re
 
 import flet as ft
 
+import localfiles
 from downloads import DL_Q, JOBS, dl_path, next_job_id
 from sources import DETAIL_POOL, SOURCES, bg, local_chapters, local_chapters_any
 from storage import DB, S, cached_genres, dl_records, pkey, remember_genres
@@ -71,7 +72,9 @@ class DetailsView:
         self.app.show("Details", back=self.app.cur if self.app.cur not in ("Details", "Reader") else None)
         self.name.value = m.get("title", "")
         src = SOURCES.get(m.get("source"))
-        self.src.value = src.name if src else m.get("source", "")
+        own = m.get("source") == localfiles.LOCAL_ID
+        self.dl.visible = not own
+        self.src.value = src.name if src else "Your files" if own else m.get("source", "")
         self.desc.value = "Loading…"
         self.genres.controls = []
         self.list.controls = []
@@ -81,6 +84,9 @@ class DetailsView:
         self.dl.disabled = True
         self.set_cover(m)
         self.refresh_head()
+        if own:
+            bg(lambda: localfiles.details(m["url"]), lambda r, e: self.loaded(gen, r, e, resume), pool=DETAIL_POOL)
+            return
         if not src:
             self.loaded(gen, None, RuntimeError("source not available"), resume)
             return

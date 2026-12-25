@@ -14,6 +14,7 @@ from desktop import HAVE_TRAY, pin_hash
 from sources import SOURCES, hidden_ids, rebuild_sources, source_hidden
 from storage import DB, S, save_db
 
+from . import keys
 from .core import apply_theme, card, muted, setv
 from .downloads_view import open_path
 from .gifs import DIR as GIF_DIR
@@ -24,11 +25,15 @@ class SettingsView:
 
     def __init__(self, app):
         self.app = app
+        self.capturing = None        # shortcut waiting for its new key
+        self.key_msg = muted("")
         self.col = ft.ListView(expand=True, spacing=12, padding=ft.Padding.only(left=16, right=16, bottom=20))
         self.control = self.col
 
     def show(self):
-        self.col.controls = [self.reading(), self.look(), self.sources(), self.downloads(), self.notifications(),
+        self.capturing = None
+        self.key_msg.value = ""
+        self.col.controls = [self.reading(), self.shortcuts(), self.look(), self.sources(), self.downloads(), self.notifications(),
                              self.privacy(), self.updates(), self.report(), self.data()]
         self.app.pump.mark()
 
@@ -61,10 +66,60 @@ class SettingsView:
         return self.section("Reading", ft.Icons.MENU_BOOK,
                             self.row("Default reading mode", self.dropdown("mode", MODES, 240)),
                             self.row("Auto-scroll speed", self.dropdown("autoscroll", list(AUTO_SPEEDS), 160),
-                                     "webtoon mode: A starts / stops, , and . change speed"),
-                            self.switch("paged_guides", "Paged modes: page borders, page numbers and the double-page gutter"),
-                            muted("Reader keys: ↑ ↓ Space scroll · ← → chapters (webtoon) or pages (paged) · N / P next / "
-                                  "previous chapter · C chapter list · + / − zoom · H hide the bar · Esc back", 12))
+                                     "webtoon mode"),
+                            self.switch("paged_guides", "Paged modes: page borders, page numbers and the double-page gutter"))
+
+    def shortcuts(self):
+        self.key_btns = {a: ft.OutlinedButton(keys.key_for(a), width=120, on_click=lambda e, a=a: self.capture(a))
+                         for a in keys.ACTIONS}
+
+        def reset(e):
+            setv("keys", {})
+            self.capturing = None
+            self.key_msg.value = "Back to the default keys."
+            self.key_labels()
+        return self.section("Keyboard shortcuts", ft.Icons.KEYBOARD_OUTLINED,
+                            ft.Row([ft.Container(ft.Row([ft.Text(lab, width=190, size=13), self.key_btns[a]], tight=True), width=340)
+                                    for a, (lab, _) in keys.ACTIONS.items()], wrap=True, spacing=16, run_spacing=6),
+                            ft.Row([ft.OutlinedButton("Reset to defaults", icon=ft.Icons.RESTART_ALT, on_click=reset), self.key_msg]),
+                            muted("Click a shortcut, then press the new key. Arrows, Space, Page Up / Down and Esc always scroll, "
+                                  "turn pages and go back.", 12))
+
+    def key_labels(self):
+        for a, b in self.key_btns.items():
+            b.content = "Press a key…" if a == self.capturing else keys.key_for(a)
+        self.app.pump.mark()
+
+    def capture(self, action):
+        self.capturing = None if self.capturing == action else action
+        self.key_msg.value = "Esc cancels." if self.capturing else ""
+        self.key_labels()
+
+    def take_key(self, k):
+        """The next key press while a shortcut is waiting for one. True when it was used here."""
+        a = self.capturing
+        if a is None:
+            return False
+        if keys.is_modifier(k):
+            return True
+        k = keys.norm(k)
+        other = next((x for x in keys.ACTIONS if x != a and keys.key_for(x) == k), None)
+        if k == "Escape":
+            self.key_msg.value = ""
+        elif k in keys.FIXED:
+            self.key_msg.value = f"{'Space' if k == ' ' else k} is reserved. Press another key."
+            self.app.pump.mark()
+            return True
+        elif other or k == S("panic_key"):
+            self.key_msg.value = f"{k} is already used for “{keys.ACTIONS[other][0] if other else 'Panic key'}”. Press another key."
+            self.app.pump.mark()
+            return True
+        else:
+            setv("keys", {**(S("keys") or {}), a: k})
+            self.key_msg.value = f"{keys.ACTIONS[a][0]} is now {k}."
+        self.capturing = None
+        self.key_labels()
+        return True
 
     def look(self):
         def theme(v):
@@ -73,7 +128,7 @@ class SettingsView:
         return self.section("Look", ft.Icons.PALETTE_OUTLINED,
                             self.row("Theme", self.dropdown("paper", ["Black", "White"], 160, after=theme)),
                             self.row("Cover size in grids", self.dropdown("lib_size", ["S", "M", "L"], 100)),
-                            self.switch("start_fullscreen", "Start in full screen (F11 toggles it)"),
+                            self.switch("start_fullscreen", "Start in full screen"),
                             self.switch("group_dupes", "Show the same series from different sources as one card"),
                             ft.Row([self.switch("gifs", "Random GIF at the bottom of the menu",
                                                 after=lambda v: self.app.gif.next()),

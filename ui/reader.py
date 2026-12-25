@@ -12,11 +12,14 @@ import time
 
 import flet as ft
 
+import enhance
+import loved
 import stats
 from config import AUTO_SPEEDS, MODES, ZOOMS
 from sources import LOCAL, PAGE_POOL, SOURCES, Source, bg, cbz_pages, fetch_pages, local_path
 from storage import DB, S, log_error, pkey, save_db, save_db_soon
 
+from . import keys
 from .core import dirty, load_page, muted, pal, quiet, setv
 
 BAR_H = 54
@@ -43,31 +46,39 @@ class ReaderView:
         self.zoom_lbl = ft.Text("100%", width=46, text_align=ft.TextAlign.CENTER, size=12)
         self.auto_btn = ft.IconButton(ft.Icons.SLOW_MOTION_VIDEO, tooltip="Auto-scroll (A)  ,  slower  .  faster",
                                       on_click=lambda e: self.auto_toggle())
+        self.love_btn = ft.IconButton(ft.Icons.FAVORITE_BORDER, on_click=lambda e: self.love())
+        self.enh_btn = ft.IconButton(ft.Icons.TUNE, tooltip="Image enhancement (E)", on_click=lambda e: self.enh_toggle())
+        self.enh_panel = ft.Container(right=12, top=12, width=320, padding=16, border_radius=16, visible=False,
+                                      bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                                      shadow=ft.BoxShadow(blur_radius=18, color="#66000000"))
         self.prev = ft.IconButton(ft.Icons.SKIP_PREVIOUS, tooltip="Previous chapter (P)", on_click=lambda e: self.step_chapter(-1))
         self.next = ft.FilledButton("Next", icon=ft.Icons.SKIP_NEXT, on_click=lambda e: self.step_chapter(1))
         self.chs_btn = ft.OutlinedButton("Chapters", icon=ft.Icons.LIST, on_click=lambda e: self.picker())
+        self.zoom_box = ft.Row([
+            ft.IconButton(ft.Icons.REMOVE, tooltip="Zoom out", on_click=lambda e: self.zoom_by(-1)), self.zoom_lbl,
+            ft.IconButton(ft.Icons.ADD, tooltip="Zoom in", on_click=lambda e: self.zoom_by(1))], spacing=4, tight=True)
         self.bar = ft.Container(ft.Row([
             ft.IconButton(ft.Icons.ARROW_BACK, tooltip="Back (Esc)", on_click=lambda e: self.app.go_back()),
-            self.title, self.page_lbl, self.bm,
+            self.title, self.page_lbl, self.love_btn, self.bm,
             self.mode,
-            ft.IconButton(ft.Icons.REMOVE, tooltip="Zoom out (-)", on_click=lambda e: self.zoom_by(-1)), self.zoom_lbl,
-            ft.IconButton(ft.Icons.ADD, tooltip="Zoom in (+)", on_click=lambda e: self.zoom_by(1)),
-            self.auto_btn, self.chs_btn, self.prev, self.next,
-            ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen (F11)", on_click=lambda e: self.app.toggle_full()),
-            ft.IconButton(ft.Icons.VERTICAL_ALIGN_TOP, tooltip="Hide this bar (H)", on_click=lambda e: self.toggle_bar()),
+            self.zoom_box,
+            self.auto_btn, self.enh_btn, self.chs_btn, self.prev, self.next,
+            ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.app.toggle_full()),
+            ft.IconButton(ft.Icons.VERTICAL_ALIGN_TOP, tooltip="Hide this bar", on_click=lambda e: self.toggle_bar()),
         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             height=BAR_H, padding=ft.Padding.symmetric(horizontal=8), bgcolor=ft.Colors.SURFACE_CONTAINER_LOW)
         self.body = ft.Container(expand=True)
         self.hint = ft.Container(ft.Text("", color="#ffffff", size=13), bgcolor="#cc000000", border_radius=20,
                                  padding=ft.Padding.symmetric(horizontal=14, vertical=8), opacity=0, animate_opacity=300)
         self.hint_wrap = ft.Container(ft.Row([self.hint], alignment=ft.MainAxisAlignment.CENTER), top=12, left=0, right=0)
-        self.show_bar_btn = ft.Container(ft.IconButton(ft.Icons.EXPAND_MORE, tooltip="Show the bar (H)",
+        self.show_bar_btn = ft.Container(ft.IconButton(ft.Icons.EXPAND_MORE, tooltip="Show the bar",
                                                        on_click=lambda e: self.toggle_bar(), icon_color="#ffffff",
                                                        bgcolor="#66000000"), top=6, right=8, visible=False)
         self.anchor = ft.Container(ft.Icon(ft.Icons.UNFOLD_MORE, color="#ffffff", size=22), width=34, height=34,
                                    border_radius=17, bgcolor="#99000000", alignment=ft.Alignment(0, 0), visible=False,
                                    left=0, top=0)
-        self.control = ft.Column([self.bar, ft.Stack([self.body, self.hint_wrap, self.show_bar_btn, self.anchor],
+        self.control = ft.Column([self.bar, ft.Stack([self.body, self.hint_wrap, self.show_bar_btn, self.anchor,
+                                                      self.enh_panel],
                                                      expand=True)], spacing=0, expand=True)
         self._hint_until = 0.0
         self.mmb = None              # middle-button autoscroll: {"y0", "v", "t0", "gen"}
@@ -77,6 +88,9 @@ class ReaderView:
     def show(self):
         self.bar.visible = self.bar_on
         self.show_bar_btn.visible = not self.bar_on
+        self.enh_mark()
+        self.fit_bar()
+        self.tips()
 
     def leave(self):
         self.auto = None
@@ -86,7 +100,14 @@ class ReaderView:
         self.body.content = None                 # let go of the page images
         self.r.pop("items", None)
 
+    def fit_bar(self):
+        """Narrow window: drop what the keyboard also does, so the title keeps some room."""
+        w = self.app.width()
+        self.zoom_box.visible = w >= 1080
+        self.chs_btn.visible = w >= 860
+
     def on_resize(self):
+        self.fit_bar()
         if self.r.get("urls") is not None:
             if self.is_web():
                 self.web_relayout()
@@ -103,7 +124,7 @@ class ReaderView:
     def is_double(self):
         return (self.r.get("mode") or "").startswith("Double")
 
-    def open(self, m, chs, idx, restart=False):
+    def open(self, m, chs, idx, restart=False, at=None):
         if self.r and self.app.cur == "Reader":
             self.save()
         self.gen += 1
@@ -113,6 +134,8 @@ class ReaderView:
         key = pkey(m)
         p = DB["progress"].setdefault(key, {"read": []})
         page = 0 if restart else (p.get("page", 0) if p.get("chapter") == ch["url"] else 0)
+        if at is not None:
+            page = at
         p.update(chapter=ch["url"], title=ch["title"], page=page, ts=time.time(),
                  manga={k: m.get(k, "") for k in ("source", "url", "title", "cover")})
         DB["last"] = {"manga": {k: m.get(k, "") for k in ("source", "url", "title", "cover")}, "key": key}
@@ -188,6 +211,7 @@ class ReaderView:
         if i == r.get("page") or not r.get("urls"):
             return
         r["page"] = i
+        self.love_icon()
         if i > r["maxpg"]:
             stats.add(r["key"], pg=i - max(r["maxpg"], i - 1) if r["maxpg"] >= 0 else 1)
             r["maxpg"] = i
@@ -208,6 +232,116 @@ class ReaderView:
             except Exception as ex:
                 log_error("read ticker", ex)
 
+    def tips(self):
+        """Tooltips show the keys you chose."""
+        for b, a in ((self.prev, "prev"), (self.love_btn, "love"), (self.enh_btn, "enhance"), (self.next, "next"),
+                     (self.chs_btn, "chapters")):
+            b.tooltip = f"{keys.ACTIONS[a][0]} ({keys.key_for(a)})"
+        self.auto_btn.tooltip = (f"Auto-scroll ({keys.key_for('auto')})   {keys.key_for('slower')} slower   "
+                                 f"{keys.key_for('faster')} faster")
+
+    # ----- loved spreads -----
+    def love_pages(self):
+        return [self.r["page"]] if self.is_web() else self.spread(self.r["page"])
+
+    def loved_now(self):
+        r = self.r
+        return loved.find(r["key"], r["chs"][r["idx"]]["url"], self.love_pages()) if r.get("urls") else None
+
+    def love_icon(self):
+        on = self.loved_now() is not None
+        self.love_btn.icon = ft.Icons.FAVORITE if on else ft.Icons.FAVORITE_BORDER
+        self.love_btn.icon_color = "#ff5c7a" if on else None
+
+    def love(self):
+        r = self.r
+        if not r.get("urls"):
+            return
+        e = self.loved_now()
+        if e:
+            loved.drop(e)
+            self.flash_hint("Removed from Loved", 1.5)
+        else:
+            pages = self.love_pages()
+            parts = [r["parts"].get(i) for i in pages]
+            if not all(parts):
+                self.flash_hint("This page is still loading", 1.5)
+                return
+            if self.is_rtl():
+                parts.reverse()                      # keep the two halves the way you see them
+            try:
+                loved.save(r["key"], r["m"], r["chs"][r["idx"]], pages, parts)
+            except OSError as ex:
+                log_error("love", ex)
+                self.flash_hint("Couldn't save this page", 2)
+                return
+            self.flash_hint("Added to Loved", 1.5)
+        self.love_icon()
+        dirty()
+
+    # ----- image enhancement -----
+    def enh_toggle(self):
+        self.enh_panel.visible = not self.enh_panel.visible
+        if self.enh_panel.visible:
+            self.enh_build()
+        dirty()
+
+    def enh_build(self):
+        v = enhance.current()
+
+        def slider(key, label, lo, hi):
+            num = muted(f"{v[key]}%")
+
+            def moving(e):
+                num.value = f"{int(e.control.value)}%"
+            return ft.Column([ft.Row([ft.Text(label, size=13, expand=True), num]),
+                              ft.Slider(value=v[key], min=lo, max=hi, divisions=(hi - lo) // 5, on_change=moving,
+                                        on_change_end=lambda e: self.enh_set(key, int(e.control.value)))], spacing=0, tight=True)
+
+        def switch(key, label):
+            return ft.Switch(label=label, value=v[key], on_change=lambda e: self.enh_set(key, bool(e.control.value)))
+
+        def reset(e):
+            self.enh_save({})
+            self.enh_build()
+
+        self.enh_panel.content = ft.Column([
+            ft.Row([ft.Text("Image enhancement", size=15, weight=ft.FontWeight.BOLD, expand=True),
+                    ft.TextButton("Reset", on_click=reset),
+                    ft.IconButton(ft.Icons.CLOSE, tooltip="Close", on_click=lambda e: self.enh_toggle())]),
+            switch("levels", "Clean up faded scans"),
+            slider("sharp", "Sharpness", 0, 100), slider("bright", "Brightness", 50, 150),
+            slider("contrast", "Contrast", 50, 200), slider("sat", "Color", 0, 200), slider("sepia", "Warm paper", 0, 100),
+            switch("gray", "Black and white"), switch("invert", "Invert colors")], spacing=4, tight=True)
+
+    def enh_set(self, key, val):
+        self.enh_save({**enhance.current(), key: val})
+
+    def enh_save(self, v):
+        """Redo the pages around you with the new look; the old picture stays until the new one is ready."""
+        setv("enhance", {k: x for k, x in v.items() if x != enhance.NEUTRAL[k]})
+        self.enh_mark()
+        r = self.r
+        if not r.get("urls"):
+            return
+        if self.auto:
+            self.auto_toggle()
+        self.gen += 1
+        cur = r.get("page", 0)
+        if self.is_web():
+            for i, st in r["state"].items():
+                if st == "shown" and not -WINDOW[0] <= i - cur <= WINDOW[1]:
+                    r["items"][i].content = self.placeholder(i)
+            r["state"] = {}
+            self.web_load()
+        else:
+            r["state"], r["parts"] = {}, {}
+            self.pg_render()
+        dirty()
+
+    def enh_mark(self):
+        self.enh_btn.icon_color = ft.Colors.PRIMARY if enhance.tag(enhance.current()) else None
+
     # ----- body -----
     def build_body(self):
         if self.is_web():
@@ -215,6 +349,7 @@ class ReaderView:
         else:
             self.pg_build()
         self.page_lbl.value = f"{self.r['page'] + 1} / {len(self.r['urls'])}"
+        self.love_icon()
         self.app.pump.mark()
 
     def change_mode(self, mode):
@@ -265,7 +400,8 @@ class ReaderView:
 
     def hint_text(self):
         if self.is_web():
-            return "Scroll down to read  ·  A auto-scroll  ·  N next chapter  ·  H hide bar"
+            return (f"Scroll down to read  ·  {keys.key_for('auto')} auto-scroll  ·  {keys.key_for('next')} next chapter  ·  "
+                    f"{keys.key_for('bar')} hide bar")
         if self.is_rtl():
             return "Right → left: click the LEFT side (or ←) for the next page"
         return "Left → right: click the RIGHT side (or →) for the next page"
@@ -552,7 +688,7 @@ class ReaderView:
         name = S("autoscroll") if S("autoscroll") in AUTO_SPEEDS else "Medium"
         self.auto = AUTO_SPEEDS[name]
         self.auto_btn.icon = ft.Icons.PAUSE_CIRCLE
-        self.flash_hint(f"Auto-scroll: {name}   ( , slower   . faster   A stop )", 2.5)
+        self.flash_hint(f"Auto-scroll: {name}   ( {keys.key_for('slower')} slower   {keys.key_for('faster')} faster   {keys.key_for('auto')} stop )", 2.5)
         self.app.page.run_task(self._auto_loop, self.gen)
 
     def auto_step(self, d):
@@ -797,37 +933,19 @@ class ReaderView:
         if not r:
             return
         if k == "Escape":
-            if self.auto:
+            if self.enh_panel.visible:
+                self.enh_toggle()
+            elif self.auto:
                 self.auto_toggle()
             else:
                 self.app.go_back()
             return
-        if k in ("A",):
-            self.auto_toggle()
-            return
-        if k in (",", "[", "Comma", "Bracket Left"):
-            self.auto_step(-1)
-            return
-        if k in (".", "]", "Period", "Bracket Right"):
-            self.auto_step(1)
-            return
-        if k == "H":
-            self.toggle_bar()
-            return
-        if k == "C":
-            self.picker()
-            return
-        if k == "N":
-            self.step_chapter(1)
-            return
-        if k == "P":
-            self.step_chapter(-1)
-            return
-        if k in ("=", "+", "Numpad Add"):
-            self.zoom_by(1)
-            return
-        if k in ("-", "Numpad Subtract"):
-            self.zoom_by(-1)
+        run = {"auto": self.auto_toggle, "slower": lambda: self.auto_step(-1), "faster": lambda: self.auto_step(1),
+               "bar": self.toggle_bar, "enhance": self.enh_toggle, "chapters": self.picker, "love": self.love,
+               "next": lambda: self.step_chapter(1), "prev": lambda: self.step_chapter(-1),
+               "zoom_in": lambda: self.zoom_by(1), "zoom_out": lambda: self.zoom_by(-1)}.get(keys.action_for(k))
+        if run:
+            run()
             return
         if not r.get("urls"):
             return

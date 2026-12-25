@@ -110,6 +110,8 @@ def local_chapters_any(m):
 
 def local_path(m, i, ch=None):
     """The .cbz for chapter index i, whether it is in the db index or only on disk."""
+    if m.get("source") == "local":                 # your own imported file
+        return (ch or {}).get("path")
     r = dl_record(m, i, ch)
     if r and r.get("path") and os.path.exists(r["path"]):
         return r["path"]
@@ -172,12 +174,26 @@ class LocalZip:
 LOCAL = LocalZip()
 
 
+def nat_key(s):
+    """Sort key that puts 'page 2' before 'page 10'."""
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"[0-9]+|[^0-9]+", str(s).lower())]
+
+
+def image_names(names):
+    """The page images of an archive, in reading order (skips ComicInfo.xml, macOS leftovers, …)."""
+    return sorted((n for n in names if re.search(r"\.(?:jpe?g|png|webp|gif|bmp|avif)$", n, re.I)
+                   and "__MACOSX" not in n and not os.path.basename(n).startswith("._")), key=nat_key)
+
+
 def cbz_pages(path):
     with zipfile.ZipFile(path) as z:
-        names = [n for n in z.namelist() if not n.endswith("/")]
-    return [f"cbz|{path}|{n}" for n in sorted(names)]
+        return [f"cbz|{path}|{n}" for n in image_names(z.namelist())]
 
 # ---------------- sources ----------------
+# Fake entries that people testing a site's security leave in its listings (callback hosts of scan tools).
+JUNK = re.compile(r"\bssrf\b|\boast\.(?:me|pro|fun|live|site|online)\b|interact\.sh|burpcollaborator|oastify", re.I)
+
+
 def pick(el, sel):
     return el if not sel or sel == "self" else el.select_one(sel)
 
@@ -434,6 +450,8 @@ class Source:
             # image lives on their CDN. Rewrites keep card downloads from retrying 404s.
             for pat, rep in c.get("cover_rewrite", []):
                 cover = re.sub(pat, rep, cover)
+            if JUNK.search(f"{title} {u} {cover}"):
+                continue
             out.append({"title": title, "url": u, "cover": cover, "source": self.id,
                         "genres": self._tag_list(it, c.get("tags"))})
         if key == "search" and c.get("local_filter"):  # site has no server-side search
