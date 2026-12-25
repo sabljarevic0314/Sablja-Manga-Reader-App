@@ -12,7 +12,7 @@ from desktop import HAVE_TRAY, Tray, pin_ok
 from sources import SOURCES, rebuild_sources
 from storage import DB, S, log_error, pkey, save_db
 
-from .core import Pump, apply_theme, muted, post, setv
+from .core import Keep, Pump, apply_theme, muted, post, setv
 from .gifs import GifSpot
 from .updates import Updates
 
@@ -151,7 +151,8 @@ class App:
             ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip="Settings", on_click=lambda e: self.show("Settings")),
         ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding.only(left=16, right=10, top=6, bottom=2))
-        self.body = ft.Container(expand=True)
+        self.body = ft.Stack([], fit=ft.StackFit.EXPAND, expand=True)    # views stay in here once opened
+        self.keeps = {}
         self.main = ft.Column([self.header, self.body], spacing=0, expand=True)
         self.divider = ft.VerticalDivider(width=1)
         page.add(ft.Row([self.side, self.divider, self.main], spacing=0, expand=True))
@@ -181,7 +182,14 @@ class App:
             self.rail.selected_index = None
         self.title.value = getattr(v, "TITLE", name)
         self.header_extra.controls = list(getattr(v, "header_controls", lambda: [])())
-        self.body.content = v.control
+        if name not in self.keeps:
+            self.keeps[name] = Keep(v.control)
+            self.body.controls.append(ft.Container(self.keeps[name]))
+        for box in self.body.controls:
+            box.visible = box.content is self.keeps[name]
+        if self.pump.view is not self.keeps[name]:
+            self.pump.left.append(self.pump.view)
+            self.pump.view = self.keeps[name]
         try:
             v.show()
         except Exception as ex:
@@ -195,6 +203,7 @@ class App:
         v = self.views.get(self.cur)
         if v and hasattr(v, "on_resize"):
             v.on_resize()
+            self.pump.mark()
 
     def toggle_full(self):
         w = self.page.window
@@ -216,6 +225,7 @@ class App:
         v = self.views.get(self.cur)
         if v and hasattr(v, "on_key"):
             v.on_key(e)
+            self.pump.mark()
 
     # ----- panic key / PIN lock -----
     def panic(self):

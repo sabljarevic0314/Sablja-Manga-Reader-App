@@ -10,7 +10,7 @@ from desktop import norm_title
 from sources import SOURCES, Q, downloaded_manga
 from storage import DB, S, pkey, save_db_soon
 
-from .core import dirty, setv, thumb, thumb_cached
+from .core import Tile, refresh, setv, thumb, thumb_cached
 
 DENSITY = {"S": 118, "M": 146, "L": 182}       # max card width per size
 TW, TH = 240, 340                               # thumbnail file size (shared by every grid)
@@ -25,7 +25,7 @@ def fill_cover(m, alive=None):
     def put(path):
         if path:
             box.content = ft.Image(src=path, fit=ft.BoxFit.COVER, expand=True, gapless_playback=True)
-            dirty()
+            refresh(box)
 
     have = thumb_cached(url, TW, TH)
     if have:
@@ -61,7 +61,7 @@ def manga_tile(m, on_open, on_menu, badge=0, progress=None, sub=None, alive=None
     if progress is not None:
         layers.append(ft.Container(ft.ProgressBar(value=max(0.02, min(1, progress)), bar_height=3, color="#5fd0c2",
                                                   bgcolor="#55ffffff"), left=0, right=0, bottom=0))
-    return ft.GestureDetector(
+    return Tile(
         ft.Container(ft.Stack(layers, expand=True), border_radius=12, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                      ink=True, on_click=lambda e: on_open(m)),
         on_secondary_tap_down=lambda e: on_menu(m, _xy(e)), on_long_press_start=lambda e: on_menu(m, _xy(e)),
@@ -109,8 +109,8 @@ class LibraryView:
     def __init__(self, app):
         self.app = app
         self.folder = "All"
-        self.gen = 0
         self.query = ""
+        self.tiles = {}              # cards kept between visits, so coming back does not rebuild them
         self.chips = ft.Row([], spacing=6, scroll=ft.ScrollMode.AUTO)
         self.filter = ft.TextField(hint_text="Filter your library", prefix_icon=ft.Icons.SEARCH, dense=True,
                                    width=240, border_radius=20, content_padding=ft.Padding.symmetric(horizontal=12, vertical=8),
@@ -158,9 +158,6 @@ class LibraryView:
         self.show()
 
     def show(self):
-        self.gen += 1
-        gen = self.gen
-        alive = lambda: gen == self.gen and self.app.cur == "Library"
         bms = DB["bookmarks"]
         if self.folder not in ["All", "Unsorted", DL_CHIP] + DB["folders"]:
             self.folder = "All"
@@ -197,8 +194,14 @@ class LibraryView:
             shown.sort(key=lambda m: -max(DB["progress"].get(pkey(x), {}).get("ts", 0) for x in [m, *(m.get("_alts") or [])]))
         size = S("lib_size") if S("lib_size") in DENSITY else "M"
         self.grid.max_extent = DENSITY[size]
-        self.grid.controls = [manga_tile(m, self.app.open_manga, lambda m, pos=None: self.app.manga_menu(m, after=self.show, pos=pos),
-                                         badge=self.badge(m), progress=read_progress(m), alive=alive) for m in shown]
+        old, self.tiles = self.tiles, {}
+        for m in shown:
+            badge, prog = self.badge(m), read_progress(m)
+            k = repr((m, badge, prog))
+            self.tiles[k] = old.get(k) or manga_tile(
+                m, self.app.open_manga, lambda m, pos=None: self.app.manga_menu(m, after=self.show, pos=pos),
+                badge=badge, progress=prog)
+        self.grid.controls = list(self.tiles.values())
         self.empty.visible = not shown
         self.app.pump.mark()
 

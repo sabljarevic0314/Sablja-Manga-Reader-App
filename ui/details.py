@@ -9,7 +9,7 @@ from downloads import DL_Q, JOBS, dl_path, next_job_id
 from sources import DETAIL_POOL, SOURCES, bg, local_chapters, local_chapters_any
 from storage import DB, S, cached_genres, dl_records, pkey, remember_genres
 
-from .core import cover_image, dirty, muted, thumb, thumb_cached
+from .core import Keep, cover_image, dirty, muted, thumb, thumb_cached
 
 ROW_H = 46
 
@@ -194,7 +194,7 @@ class DetailsView:
             c = chs[i]
             is_cur = c["url"] == cur
             done = c["url"] in read
-            rows.append(ft.Container(ft.Row([
+            rows.append(Keep(ft.Row([
                 ft.Checkbox(value=i in self.sel, on_change=lambda e, i=i: self.tick(i, e.control.value)),
                 ft.Text(f"{i + 1}", width=46, color=ft.Colors.ON_SURFACE_VARIANT, size=12),
                 ft.Text(c.get("title") or f"Chapter {i + 1}", expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,

@@ -1,6 +1,7 @@
 """Scrapers, local .cbz library helpers, listing cache and the image/page workers."""
 
 import html
+import base64
 import json
 import os
 import queue
@@ -510,6 +511,13 @@ class Source:
         out, seen = [], set()
         if p.get("script_regex"):  # image list stored in a <script> array
             m = re.search(p["script_regex"], self.get(url).text, re.S)
+            if m and p.get("script_base64"):     # every URL in the array is base64-encoded
+                for b in re.findall(r"""['"]([A-Za-z0-9+/=]+)['"]""", m.group(1)):
+                    u = self.abs(base64.b64decode(b).decode("utf-8", "replace").strip())
+                    if u and u not in seen:
+                        seen.add(u)
+                        out.append(u)
+                return out
             for u in re.findall(r"""['"](https?://[^'"\\]+)\\?['"]""", m.group(1)) if m else []:
                 if u not in seen:
                     seen.add(u)

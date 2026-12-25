@@ -17,7 +17,7 @@ from config import AUTO_SPEEDS, MODES, ZOOMS
 from sources import LOCAL, PAGE_POOL, SOURCES, Source, bg, cbz_pages, fetch_pages, local_path
 from storage import DB, S, log_error, pkey, save_db, save_db_soon
 
-from .core import dirty, load_page, muted, pal, setv
+from .core import dirty, load_page, muted, pal, quiet, setv
 
 BAR_H = 54
 BASE_W = 820             # webtoon strip width at 100 %
@@ -81,8 +81,10 @@ class ReaderView:
     def leave(self):
         self.auto = None
         self.mmb_stop()
-        self.save(final=True)
+        self.save()
         self.gen += 1
+        self.body.content = None                 # let go of the page images
+        self.r.pop("items", None)
 
     def on_resize(self):
         if self.r.get("urls") is not None:
@@ -190,6 +192,7 @@ class ReaderView:
             stats.add(r["key"], pg=i - max(r["maxpg"], i - 1) if r["maxpg"] >= 0 else 1)
             r["maxpg"] = i
         self.page_lbl.value = f"{i + 1} / {len(r['urls'])}"
+        dirty()
         save_db_soon()
         if r["page"] >= len(r["urls"]) - 1 and not self.is_web():
             self.mark_read()
@@ -314,6 +317,7 @@ class ReaderView:
         self.body.content = ft.GestureDetector(
             ft.Container(self.lv, expand=True, bgcolor=pal()["reader"]),
             on_tertiary_tap_down=self.mmb_down, on_tertiary_tap_up=self.mmb_up, on_hover=self.mmb_move,
+            hover_interval=50,
             on_tap_down=lambda e: self.mmb_stop(), on_secondary_tap_down=lambda e: self.mmb_stop(), expand=True)
         r["offset"] = 0.0
         r["vh"] = max(200, self.app.height() - (BAR_H if self.bar_on else 0))
@@ -351,6 +355,7 @@ class ReaderView:
         return out
 
     def web_scroll(self, e: ft.OnScrollEvent):
+        quiet()
         r = self.r
         if not r.get("items"):
             return
@@ -389,6 +394,7 @@ class ReaderView:
             if st == "shown" and abs(i - cur) > KEEP:
                 r["state"][i] = None
                 r["items"][i].content = self.placeholder(i)
+                dirty()
 
     def web_loaded(self, gen, i, parts, err):
         if gen != self.gen:
@@ -501,6 +507,7 @@ class ReaderView:
             self.mmb_stop()
 
     def mmb_move(self, e):
+        quiet()
         m = self.mmb
         if not m or not e.local_position:
             return

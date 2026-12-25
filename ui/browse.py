@@ -8,7 +8,7 @@ import flet as ft
 from sources import SOURCES, bg, source_hidden
 from storage import S
 
-from .core import cover_image, muted, setv
+from .core import cover_image, muted, quiet, setv
 from .library import DENSITY, fill_cover, manga_tile
 
 
@@ -180,6 +180,7 @@ class SourcesView:
         self.fill()
 
     def _scroll(self, e: ft.OnScrollEvent):
+        quiet()
         self.app.note_activity()
         if e.max_scroll_extent and e.pixels > e.max_scroll_extent - 900:
             self.load_more()

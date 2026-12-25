@@ -53,6 +53,35 @@ def setv(k, v):
     save_db_soon(0.3)
 
 
+# ---------------- update boundaries ----------------
+# page.update() compares every control under it, and Flet also runs one after every event handler. An
+# isolated control stops that walk: its inside is compared only by its own update(). Without these, 600
+# loaded covers made each scroll event or finished cover cost ~95 ms.
+
+@ft.control("Container", isolated=True)
+class Keep(ft.Container):
+    """Holds one view; the pump updates the view on screen."""
+
+
+@ft.control("GestureDetector", isolated=True)
+class Tile(ft.GestureDetector):
+    """A manga card."""
+
+
+def quiet():
+    """Call in handlers that fire many times a second: skip Flet's automatic update after the handler.
+    Whatever such a handler changes must be followed by dirty()."""
+    ft.context.disable_auto_update()
+
+
+def refresh(control):
+    """Send just this control. Not on screen yet: it goes out complete when it is added."""
+    try:
+        control.update()
+    except RuntimeError:
+        pass
+
+
 # ---------------- UI pump ----------------
 
 PUMP = None          # the running Pump; set by the app
@@ -76,6 +105,8 @@ class Pump:
         global PUMP
         self.page = page
         self.dirty = False
+        self.view = None             # Keep of the view on screen
+        self.left = []               # views just left: one last update, so what they released is freed
         PUMP = self
 
     def mark(self):
@@ -98,6 +129,10 @@ class Pump:
                 self.dirty = False
                 try:
                     self.page.update()
+                    left, self.left = self.left, []
+                    for v in [*left, self.view]:
+                        if v is not None:
+                            v.update()
                 except RuntimeError as ex:
                     if "destroyed session" in str(ex):
                         return                      # window closed
@@ -256,7 +291,7 @@ def cover_image(m, w, h, radius=10, alive=None, fit=ft.BoxFit.COVER):
     def put(path):
         if path:
             box.content = ft.Image(src=path, width=w, height=h, fit=fit, gapless_playback=True)
-            dirty()
+            refresh(box)
 
     if have:
         box.content = ft.Image(src=have, width=w, height=h, fit=fit, gapless_playback=True)

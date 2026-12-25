@@ -3,6 +3,18 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.3.0 — 2026-12-25
+
+### Added
+
+- Four new 18+ sources: Manhwa18.cc, Manga18.club, Hentai20.io and PornhwaHub.
+
+### Fixed
+
+- The Back button responds at once in the middle of a chapter. Moving the mouse or scrolling no longer
+  makes the app recheck everything on screen.
+- Browsing stays smooth with hundreds of covers loaded, and going back to a screen no longer rebuilds it.
+
 ## 2.2.0 — 2026-12-22
 
 ### Added

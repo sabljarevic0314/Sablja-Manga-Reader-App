@@ -832,6 +832,216 @@
           "src"
         ]
       }
+    },
+    {
+      "id": "manhwa18cc",
+      "name": "Manhwa18.cc",
+      "nsfw": true,
+      "base_url": "https://manhwa18.cc",
+      "tags": [
+        ".genres-content a"
+      ],
+      "popular": {
+        "url": "/webtoons/{page}?orderby=trending",
+        "item": "div.bsx",
+        "title": "h3 a",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "latest": {
+        "url": "/webtoons/{page}?orderby=latest"
+      },
+      "search": {
+        "url": "/search?q={query}&page={page}",
+        "item": "div.bsx",
+        "title": "h3 a",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "details": {
+        "title": "div.post-title h1, h1",
+        "title_pattern": "^(?:18\\+\\s*)?(.+)$",
+        "description": "div.dsct",
+        "cover": "div.summary_image img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "chapters": {
+        "item": "#chapterlist a.chapter-name",
+        "newest_first": true
+      },
+      "pages": {
+        "image": "div.read-content img[class*='loading']",
+        "attr": [
+          "data-src",
+          "src"
+        ]
+      }
+    },
+    {
+      "id": "manga18club",
+      "name": "Manga18.club",
+      "nsfw": true,
+      "base_url": "https://manga18.club",
+      "tags": [
+        "div.info_value a[href*='/manga-list/']"
+      ],
+      "popular": {
+        "url": "/list-manga/{page}?order_by=views",
+        "item": "div.story_item",
+        "title": "div.mg_name a, div.story_name a",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "latest": {
+        "url": "/list-manga/{page}?order_by=lastest"
+      },
+      "search": {
+        "url": "/list-manga/{page}?search={query}",
+        "item": "div.story_item",
+        "title": "div.mg_name a, div.story_name a",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "details": {
+        "title": "div.detail_name h1",
+        "description": "div.detail_reviewContent",
+        "cover": "div.detail_avatar img, img[src*='/cover/']",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "chapters": {
+        "item": "div.chapter_box a.chapter_num",
+        "newest_first": true
+      },
+      "pages": {
+        "script_regex": "slides_p_path\\s*=\\s*\\[(.*?)\\]",
+        "script_base64": true
+      }
+    },
+    {
+      "id": "hentai20io",
+      "name": "Hentai20.io",
+      "nsfw": true,
+      "base_url": "https://hentai20.io",
+      "tags": [
+        "div.seriestugenre a[rel='tag'], .mgen a[rel='tag']"
+      ],
+      "popular": {
+        "url": "/manga/?page={page}&order=popular",
+        "item": "div.bs div.bsx",
+        "title": "a[title]",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ],
+        "title_attr": "title"
+      },
+      "latest": {
+        "url": "/manga/?page={page}&order=update"
+      },
+      "search": {
+        "url": "/page/{page}/?s={query}",
+        "item": "div.bs div.bsx",
+        "title": "a[title]",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ],
+        "title_attr": "title"
+      },
+      "details": {
+        "title": "h1.entry-title",
+        "description": "div.entry-content[itemprop='description']",
+        "cover": "div.seriestucontl img, div.thumb img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "chapters": {
+        "item": "#chapterlist li div.eph-num a",
+        "title_pattern": "^(.*?)\\s*(?:[A-Z][a-z]+ \\d{1,2}, \\d{4})?$",
+        "newest_first": true
+      },
+      "pages": {
+        "image": "#readerarea img",
+        "attr": [
+          "data-src",
+          "src"
+        ]
+      }
+    },
+    {
+      "id": "pornhwahub",
+      "name": "PornhwaHub",
+      "nsfw": true,
+      "base_url": "https://pornhwahub.com",
+      "tags": [
+        "div.chips a"
+      ],
+      "popular": {
+        "url": "/type/manhwa?page={page}",
+        "item": "a.card",
+        "title": "b",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ],
+        "link": "self"
+      },
+      "search": {
+        "url": "/search?q={query}",
+        "item": "a.card",
+        "title": "b",
+        "cover": "img",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ],
+        "link": "self",
+        "single_page": true
+      },
+      "details": {
+        "title": "h1",
+        "description": ".synopsis",
+        "cover": "img.cover",
+        "cover_attr": [
+          "data-src",
+          "src"
+        ]
+      },
+      "chapters": {
+        "item": "div.chlist a.ch",
+        "title_pattern": "^(.*?)\\s*(?:\\d{4}-\\d{2}-\\d{2})?$",
+        "newest_first": true
+      },
+      "pages": {
+        "image": "div.reader img",
+        "attr": [
+          "data-src",
+          "src"
+        ]
+      }
     }
   ]
 }
