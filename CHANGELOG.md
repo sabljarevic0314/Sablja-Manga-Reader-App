@@ -3,6 +3,22 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.6.0 — 2026-12-28
+
+### Added
+
+- Import has a search box and sorting: by title, recently read, recently added or most files.
+
+### Changed
+
+- Import groups by folder: each folder is one series, named after the folder. Loose files are still grouped by name.
+  Existing imports are regrouped once on the first start; reading progress is kept and your files are not touched.
+
+### Fixed
+
+- Files with unusual names no longer show up as separate series next to the one they belong to.
+- Volumes are listed before loose chapters, so a series with both starts at volume 1.
+
 ## 2.5.0 — 2026-12-28
 
 ### Changed
