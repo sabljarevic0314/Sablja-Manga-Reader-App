@@ -9,14 +9,16 @@ import flet as ft
 from assets import make_icon, make_icon_file
 from config import DATA
 from desktop import HAVE_TRAY, Tray, pin_ok
+import debuglog
 import localfiles
 from sources import DETAIL_POOL, SOURCES, bg, rebuild_sources
-from storage import DB, S, log_error, pkey, save_db
+from storage import DB, S, dl_records, log_error, pkey, save_db
 
 from .core import Keep, Pump, apply_theme, muted, post, setv
 from .gifs import GifSpot
 from .keys import action_for
 from .updates import Updates
+from .winbar import window_buttons
 
 NAV = [("Library", ft.Icons.COLLECTIONS_BOOKMARK_OUTLINED, ft.Icons.COLLECTIONS_BOOKMARK),
        ("History", ft.Icons.HISTORY, ft.Icons.HISTORY),
@@ -27,7 +29,12 @@ NAV = [("Library", ft.Icons.COLLECTIONS_BOOKMARK_OUTLINED, ft.Icons.COLLECTIONS_
        ("Random", ft.Icons.CASINO_OUTLINED, ft.Icons.CASINO),
        ("Import", ft.Icons.FILE_OPEN_OUTLINED, ft.Icons.FILE_OPEN),
        ("Downloads", ft.Icons.DOWNLOAD_OUTLINED, ft.Icons.DOWNLOAD)]
+# every menu icon has its own colour: (on the Black theme, on the White theme)
+NAV_COLORS = {"Library": ("#4fc3f7", "#0277bd"), "History": ("#ffb74d", "#c25e00"), "Rating": ("#ffd54f", "#9a7200"),
+              "Loved": ("#ff6b8b", "#d81b50"), "Sources": ("#4dd0a8", "#00796b"), "Search": ("#7aa2ff", "#2f56d6"),
+              "Random": ("#c58bff", "#8430d8"), "Import": ("#ff8a65", "#cf3f13"), "Downloads": ("#81d46b", "#3a7d23")}
 RAIL_W = 88
+HEADER_H = 46
 APP = None            # the running App (handy for tests)
 
 
@@ -110,6 +117,7 @@ class App:
         if self.tray is not None:
             self.tray.stop()                    # pystray's thread would keep the process alive
             self.tray = None
+        debuglog.stopped("quit")
         await self.page.window.destroy()
 
     async def check_updates_soon(self):
@@ -142,33 +150,58 @@ class App:
                       "Reader": ReaderView(self)}
         self.rail = ft.NavigationRail(
             selected_index=0, label_type=ft.NavigationRailLabelType.ALL, min_width=RAIL_W,
-            destinations=[ft.NavigationRailDestination(icon=i, selected_icon=si, label=l) for l, i, si in NAV],
+            destinations=[ft.NavigationRailDestination(icon=ft.Icon(i), selected_icon=ft.Icon(si), label=l) for l, i, si in NAV],
             on_change=lambda e: self.show(NAV[e.control.selected_index][0]),
             leading=ft.Container(ft.Image(src=logo, width=40, height=40), padding=ft.Padding.only(top=10, bottom=6)),
             bgcolor=ft.Colors.TRANSPARENT, scrollable=True, expand=True)
+        self.color_rail()
         self.gif = GifSpot(self, RAIL_W, 96)
         self.side = ft.Container(ft.Column([self.rail, self.gif.control], spacing=0), width=RAIL_W)
-        self.title = ft.Text("", size=22, weight=ft.FontWeight.BOLD)
+        self.title = ft.Text("", size=14, weight=ft.FontWeight.W_600)
         self.header_extra = ft.Row([], spacing=4)
-        self.header = ft.Container(ft.Row([
-            ft.WindowDragArea(ft.Container(self.title, padding=ft.Padding.only(left=4)), expand=True),
-            self.header_extra,
-            ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.toggle_full()),
-            ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip="Settings", on_click=lambda e: self.show("Settings")),
-        ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            padding=ft.Padding.only(left=16, right=10, top=6, bottom=2))
+
+        def tool(icon, tip, fn):
+            return ft.IconButton(icon, tooltip=tip, on_click=fn, icon_size=17, width=32, height=30, padding=0,
+                                 style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=7)))
+        tools = ft.Row([self.header_extra,
+                        tool(ft.Icons.FULLSCREEN, "Full screen", lambda e: self.toggle_full()),
+                        tool(ft.Icons.SETTINGS_OUTLINED, "Settings", lambda e: self.show("Settings")),
+                        ft.Container(width=1, height=22, bgcolor=ft.Colors.OUTLINE_VARIANT,
+                                     margin=ft.Margin.symmetric(horizontal=8)),
+                        window_buttons(self)], spacing=4, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.header = ft.Container(ft.Stack([
+            ft.WindowDragArea(ft.Container(self.title, alignment=ft.Alignment(0, 0), height=HEADER_H),
+                              left=0, right=0, top=0, bottom=0),
+            ft.Container(tools, right=16, top=0, bottom=0, alignment=ft.Alignment(1, 0))]),
+            height=HEADER_H, border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            gradient=ft.LinearGradient([ft.Colors.SURFACE_CONTAINER_HIGHEST, ft.Colors.SURFACE_CONTAINER_LOW],
+                                       begin=ft.Alignment(0, -1), end=ft.Alignment(0, 1)))
         self.body = ft.Stack([], fit=ft.StackFit.EXPAND, expand=True)    # views stay in here once opened
         self.keeps = {}
-        self.main = ft.Column([self.header, self.body], spacing=0, expand=True)
+        self.gap = ft.Container(height=10)
+        self.main = ft.Column([self.gap, self.body], spacing=0, expand=True)
         self.divider = ft.VerticalDivider(width=1)
-        page.add(ft.Row([self.side, self.divider, self.main], spacing=0, expand=True))
+        page.add(ft.Column([self.header, ft.Row([self.side, self.divider, self.main], spacing=0, expand=True)],
+                           spacing=0, expand=True))
         page.overlay.append(self.gif.bubble)
         page.on_keyboard_event = self.on_key
         page.on_resize = self.on_resize
         self.show("Library")
         self.gif.next()
 
+    def color_rail(self):
+        """Colours of the menu icons for the current theme."""
+        light = S("paper") == "White"
+        for (name, _, _), d in zip(NAV, self.rail.destinations):
+            d.icon.color = NAV_COLORS[name][light]
+            d.selected_icon.color = "#ffffff" if light else "#101114"
+        i = self.rail.selected_index
+        if i is not None:
+            self.rail.indicator_color = NAV_COLORS[NAV[i][0]][light]
+
     def show(self, name, back=None):
+        t0 = time.perf_counter()
+        debuglog.log(f"menu {self.cur} -> {name}")
         if self.cur == "Reader" and name != "Reader":
             self.views["Reader"].leave()
         if name not in ("Details", "Reader"):
@@ -178,12 +211,13 @@ class App:
         self.cur = name
         v = self.views[name]
         immersive = name == "Reader"
-        self.side.visible = self.divider.visible = self.header.visible = not immersive
+        self.side.visible = self.divider.visible = self.header.visible = self.gap.visible = not immersive
         if immersive:
             self.gif.hush()
         names = [n for n, _, _ in NAV]
         if name in names:
             self.rail.selected_index = names.index(name)
+            self.color_rail()
         elif name not in ("Details", "Reader"):
             self.rail.selected_index = None
         self.title.value = getattr(v, "TITLE", name)
@@ -200,6 +234,8 @@ class App:
             v.show()
         except Exception as ex:
             log_error(f"show {name}", ex)
+            debuglog.log(f"menu {name} FAILED: {ex!r} (details in errors.log)")
+        debuglog.log(f"menu {name} built in {(time.perf_counter() - t0) * 1000:.0f} ms")
         self.pump.mark()
 
     def go_back(self):
@@ -264,7 +300,8 @@ class App:
         field.on_submit = go
         self.page.show_dialog(ft.AlertDialog(modal=True, title=ft.Text("Sablja Manga Reader App is locked"),
                                              content=ft.Column([field, msg], tight=True),
-                                             actions=[ft.FilledButton("Unlock", on_click=go)]))
+                                             actions=[ft.TextButton("Close app", on_click=lambda e: self.page.run_task(self.quit)),
+                                                      ft.FilledButton("Unlock", on_click=go)]))
 
     # ----- manga actions shared by every view -----
     def find_bm(self, m):
@@ -389,7 +426,6 @@ class App:
 
     def manga_menu(self, m, after=None, extra=None, pos=None):
         """Right-click actions for a manga card, at the cursor."""
-        from sources import local_chapters_any
         from .downloads_view import delete_series_downloads
 
         def then(fn):
@@ -416,9 +452,10 @@ class App:
                  lambda a=a: self.open_manga(a)) for a in m.get("_alts") or []]
         if alts:
             items += [None, *alts]
-        n_dl = len(local_chapters_any(m))
-        if n_dl:
-            items += [None, (ft.Icons.DELETE_OUTLINE, f"Delete {n_dl} downloaded chapter{'s' if n_dl != 1 else ''}",
+        # From the index and the last scan: looking on the drive here would hold the menu up.
+        n_dl = len(dl_records(m))
+        if n_dl or any(d["title"] == m.get("title") for d in self.views["Library"].dls or []):
+            items += [None, (ft.Icons.DELETE_OUTLINE, "Delete downloaded chapters…",
                              lambda: delete_series_downloads(self, m, after))]
         items += extra or []
         if pos is None:
@@ -454,13 +491,15 @@ class App:
 
 
 async def main(page: ft.Page):
-    page.window.min_width, page.window.min_height = 760, 560
+    page.window.min_width, page.window.min_height = 860, 560
     page.window.width, page.window.height = 1320, 860
     ico = os.path.join(DATA, "sablja4.ico")
     if not os.path.exists(ico):
         make_icon_file(ico)
     page.window.icon = ico
     page.window.prevent_close = True
+    page.window.title_bar_hidden = True            # the header and the reader bar carry our own buttons
+    page.window.title_bar_buttons_hidden = True
     rebuild_sources()
     global APP
     app = APP = App(page)

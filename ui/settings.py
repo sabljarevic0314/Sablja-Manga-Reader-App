@@ -124,6 +124,7 @@ class SettingsView:
     def look(self):
         def theme(v):
             apply_theme(self.app.page)
+            self.app.color_rail()
             self.app.pump.mark()
         return self.section("Look", ft.Icons.PALETTE_OUTLINED,
                             self.row("Theme", self.dropdown("paper", ["Black", "White"], 160, after=theme)),

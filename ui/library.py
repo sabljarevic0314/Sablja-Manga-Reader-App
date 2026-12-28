@@ -7,8 +7,8 @@ import time
 import flet as ft
 
 from desktop import norm_title
-from sources import SOURCES, Q, downloaded_manga
-from storage import DB, S, pkey, save_db_soon
+from sources import DISK_POOL, SOURCES, Q, bg, downloaded_manga
+from storage import DB, S, log_error, pkey, save_db_soon
 
 from .core import Tile, refresh, setv, thumb, thumb_cached
 
@@ -108,6 +108,8 @@ class LibraryView:
 
     def __init__(self, app):
         self.app = app
+        self.dls = None                     # downloaded series, None until the first scan is back
+        self._scanning = False
         self.folder = "All"
         self.query = ""
         self.tiles = {}              # cards kept between visits, so coming back does not rebuild them
@@ -146,7 +148,7 @@ class LibraryView:
 
     def _filter(self, e):
         self.query = (e.control.value or "").strip().lower()
-        self.show()
+        self.show(scan=False)
 
     def _size(self, e):
         v = list(e.control.selected)[0] if e.control.selected else "M"
@@ -155,14 +157,27 @@ class LibraryView:
 
     def set_folder(self, f):
         self.folder = f
-        self.show()
+        self.show(scan=False)
 
-    def show(self):
+    def _scanned(self, dls, err):
+        self._scanning = False
+        if err:
+            log_error("downloads scan", err)
+        elif dls != self.dls:
+            self.dls = dls
+            if self.app.cur == "Library":
+                self.show(scan=False)
+
+    def show(self, scan=True):
+        """Draws at once with the downloads known so far; a scan of the download folder corrects them later."""
+        if scan and not self._scanning:
+            self._scanning = True
+            bg(downloaded_manga, self._scanned, pool=DISK_POOL)
         bms = DB["bookmarks"]
         if self.folder not in ["All", "Unsorted", DL_CHIP] + DB["folders"]:
             self.folder = "All"
-        dls = downloaded_manga()
-        chips = [("All", f"All {len(bms)}"), (DL_CHIP, f"Downloaded {len(dls)}")]
+        dls = list(self.dls or [])
+        chips = [("All", f"All {len(bms)}"), (DL_CHIP, "Downloaded …" if self.dls is None else f"Downloaded {len(dls)}")]
         if DB["folders"]:
             chips.append(("Unsorted", "Unsorted"))
         chips += [(f, f) for f in DB["folders"]]

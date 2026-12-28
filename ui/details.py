@@ -7,8 +7,8 @@ import flet as ft
 
 import localfiles
 from downloads import DL_Q, JOBS, dl_path, next_job_id
-from sources import DETAIL_POOL, SOURCES, bg, local_chapters, local_chapters_any
-from storage import DB, S, cached_genres, dl_records, pkey, remember_genres
+from sources import DETAIL_POOL, DISK_POOL, SOURCES, bg, local_chapters, local_chapters_any
+from storage import DB, S, cached_genres, dl_records, log_error, pkey, remember_genres
 
 from .core import Keep, cover_image, dirty, muted, thumb, thumb_cached
 
@@ -69,6 +69,7 @@ class DetailsView:
         self.gen += 1
         gen = self.gen
         self.m, self.info, self.sel = dict(m), None, set()
+        self.local = {}                     # downloaded chapters, filled in by find_local
         self.app.show("Details", back=self.app.cur if self.app.cur not in ("Details", "Reader") else None)
         self.name.value = m.get("title", "")
         src = SOURCES.get(m.get("source"))
@@ -126,15 +127,16 @@ class DetailsView:
         return {"title": m.get("title", ""), "cover": m.get("cover", ""), "chapters": chs,
                 "description": "(Source unreachable: showing your downloaded chapters only.)"}
 
-    def loaded(self, gen, info, err, resume):
+    def loaded(self, gen, info, err, resume, offline=False):
         if gen != self.gen:
             return
         m = self.m
-        if err or not info:
-            info = self.offline_info(m)
-            if not info:
-                self.desc.value = f"Couldn't load this series: {str(err)[:160]}"
-                return
+        if (err or not info) and not offline:
+            bg(lambda: self.offline_info(m), lambda r, _: self.loaded(gen, r, err, resume, True), pool=DISK_POOL)
+            return
+        if not info:
+            self.desc.value = f"Couldn't load this series: {str(err)[:160]}"
+            return
         self.info = info
         self.m = m = dict(m, title=info.get("title") or m["title"], cover=info.get("cover") or m.get("cover", ""))
         self.name.value = m["title"]
@@ -161,6 +163,7 @@ class DetailsView:
                 self.resume(idx)
                 return
         self.render_list()
+        self.find_local(gen)
 
     def refresh_head(self):
         if not self.m:
@@ -188,13 +191,24 @@ class DetailsView:
         n = len(self.info["chapters"]) if self.info else 0
         return list(range(n - 1, -1, -1)) if self.newest_first else list(range(n))
 
+    def find_local(self, gen):
+        """Look up which chapters are downloaded, then add their marks to the list."""
+        m = self.m
+
+        def got(local, err):
+            if gen == self.gen and local and local != self.local:
+                self.local = local
+                self.render_list()
+                self.app.pump.mark()
+        bg(lambda: local_chapters(m), got, pool=DISK_POOL)
+
     def render_list(self):
         if not self.info:
             return
         chs = self.info["chapters"]
         prog = DB["progress"].get(pkey(self.m), {})
         read, cur = set(prog.get("read") or []), prog.get("chapter")
-        local = local_chapters(self.m)
+        local = self.local
         rows = []
         for i in self.order():
             c = chs[i]
@@ -275,21 +289,28 @@ class DetailsView:
     def enqueue(self):
         if not self.info or not self.sel:
             return
-        m, chs, n = self.m, self.info["chapters"], 0
-        local = local_chapters(m)
-        for i in sorted(self.sel, reverse=S("dl_order") == "Newest first"):
-            c = chs[i]
-            if c.get("i", i) in local:
-                continue
-            p = dl_path(m, i, c)
-            if os.path.exists(p):
-                continue
+        m, chs = self.m, self.info["chapters"]
+        want = sorted(self.sel, reverse=S("dl_order") == "Newest first")
+
+        def missing():
+            local = local_chapters(m)
+            todo = [(i, chs[i], dl_path(m, i, chs[i])) for i in want if chs[i].get("i", i) not in local]
+            return [t for t in todo if not os.path.exists(t[2])]
+        bg(missing, lambda todo, err: self.queue(m, todo, err), pool=DISK_POOL)
+        self.sel = set()
+        self.render_list()
+
+    def queue(self, m, todo, err):
+        if err:
+            log_error("queue downloads", err)
+            self.app.toast("Couldn't read the download folder", error=True)
+            return
+        n = 0
+        for i, c, p in todo:
             job = {"id": next_job_id(), "i": i, "recorded": False,
                    "m": {k: m[k] for k in ("source", "url", "title", "cover")},
                    "ch": c, "path": p, "state": "queued", "done": 0, "total": 0}
             JOBS.append(job)
             DL_Q.put(job)
             n += 1
-        self.sel = set()
-        self.render_list()
         self.app.toast(f"Queued {n} chapter(s). See Downloads.")

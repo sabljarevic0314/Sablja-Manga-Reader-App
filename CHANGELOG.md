@@ -3,6 +3,22 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.5.0 — 2026-12-28
+
+### Changed
+
+- New look: one slim bar across the top with glossy window buttons on the right, and a colored menu on the left.
+- The reader bar has the window buttons too.
+
+### Fixed
+
+- The menus no longer freeze while the app looks through the download folder. Everything that reads that folder now
+  runs in the background, and the scan itself is much faster.
+
+### Added
+
+- `data\debug.log` records menu switches and where the app got stuck, if it ever does.
+
 ## 2.4.0 — 2026-12-26
 
 ### Added

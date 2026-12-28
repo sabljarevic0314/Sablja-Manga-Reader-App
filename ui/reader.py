@@ -21,6 +21,7 @@ from storage import DB, S, log_error, pkey, save_db, save_db_soon
 
 from . import keys
 from .core import dirty, load_page, muted, pal, quiet, setv
+from .winbar import window_buttons
 
 BAR_H = 54
 BASE_W = 820             # webtoon strip width at 100 %
@@ -37,8 +38,7 @@ class ReaderView:
         self.gen = 0
         self.auto = None             # auto-scroll speed px/s while running
         self.bar_on = bool(S("reader_bar"))
-        self.title = ft.Text("", size=14, weight=ft.FontWeight.BOLD, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
-                             expand=True)
+        self.title = ft.Text("", size=14, weight=ft.FontWeight.BOLD, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         self.page_lbl = muted("", 12)
         self.bm = ft.IconButton(ft.Icons.BOOKMARK_ADD_OUTLINED, tooltip="Bookmark", on_click=lambda e: self.toggle_bm())
         self.mode = ft.Dropdown(options=[ft.DropdownOption(x) for x in MODES], dense=True, width=210,
@@ -59,12 +59,14 @@ class ReaderView:
             ft.IconButton(ft.Icons.ADD, tooltip="Zoom in", on_click=lambda e: self.zoom_by(1))], spacing=4, tight=True)
         self.bar = ft.Container(ft.Row([
             ft.IconButton(ft.Icons.ARROW_BACK, tooltip="Back (Esc)", on_click=lambda e: self.app.go_back()),
-            self.title, self.page_lbl, self.love_btn, self.bm,
+            ft.WindowDragArea(ft.Container(self.title, height=BAR_H, alignment=ft.Alignment(-1, 0)), expand=True),
+            self.page_lbl, self.love_btn, self.bm,
             self.mode,
             self.zoom_box,
             self.auto_btn, self.enh_btn, self.chs_btn, self.prev, self.next,
             ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.app.toggle_full()),
             ft.IconButton(ft.Icons.VERTICAL_ALIGN_TOP, tooltip="Hide this bar", on_click=lambda e: self.toggle_bar()),
+            ft.Container(window_buttons(app), padding=ft.Padding.only(left=8, right=8)),
         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             height=BAR_H, padding=ft.Padding.symmetric(horizontal=8), bgcolor=ft.Colors.SURFACE_CONTAINER_LOW)
         self.body = ft.Container(expand=True)
@@ -103,8 +105,8 @@ class ReaderView:
     def fit_bar(self):
         """Narrow window: drop what the keyboard also does, so the title keeps some room."""
         w = self.app.width()
-        self.zoom_box.visible = w >= 1080
-        self.chs_btn.visible = w >= 860
+        self.zoom_box.visible = w >= 1200
+        self.chs_btn.visible = w >= 980
 
     def on_resize(self):
         self.fit_bar()
@@ -141,10 +143,9 @@ class ReaderView:
         DB["last"] = {"manga": {k: m.get(k, "") for k in ("source", "url", "title", "cover")}, "key": key}
         save_db_soon(0.5)
         mode = p.get("mode", S("mode"))
-        local = local_path(m, ch.get("i", idx), ch)
-        src = LOCAL if local else SOURCES.get(m["source"])
+        src = SOURCES.get(m["source"])
         self.r = {"m": m, "chs": chs, "idx": idx, "key": key, "urls": None, "mode": mode if mode in MODES else MODES[0],
-                  "zoom": float(S("reader_zoom") or 1.0), "page": page, "restore": page, "src": src, "local": local,
+                  "zoom": float(S("reader_zoom") or 1.0), "page": page, "restore": page, "src": src, "local": None,
                   "items": [], "h": [], "parts": {}, "state": {}, "done": False, "maxpg": page - 1 if page else -1}
         self.app.show("Reader")
         self.title.value = f"{m['title'][:40]}  ·  {ch['title'][:40]}"
@@ -157,12 +158,17 @@ class ReaderView:
         self.body.content = ft.Container(ft.Column([ft.ProgressRing(), muted("Loading pages…")],
                                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER, tight=True),
                                          alignment=ft.Alignment(0, 0), expand=True, bgcolor=pal()["reader"])
-        if local:
-            bg(lambda: cbz_pages(local), lambda r, e: self.pages_ready(gen, r, e), pool=PAGE_POOL)
-        elif isinstance(src, Source):
-            bg(lambda: fetch_pages(src, ch["url"]), lambda r, e: self.pages_ready(gen, r, e), pool=PAGE_POOL)
-        else:
-            self.pages_ready(gen, None, RuntimeError("source not found"))
+        r = self.r
+
+        def load():                              # looks on the download drive first, so not on the UI loop
+            local = local_path(m, ch.get("i", idx), ch)
+            if local:
+                r["src"], r["local"] = LOCAL, local
+                return cbz_pages(local)
+            if not isinstance(src, Source):
+                raise RuntimeError("source not found")
+            return fetch_pages(src, ch["url"])
+        bg(load, lambda res, e: self.pages_ready(gen, res, e), pool=PAGE_POOL)
         self.app.pump.mark()
 
     def pages_ready(self, gen, urls, err):

@@ -119,8 +119,19 @@ def local_path(m, i, ch=None):
     return p if p and os.path.exists(p) else None
 
 
+def subdirs(path):
+    """[(name, path)] of the folders in path. The listing itself says what is a folder: asking the drive
+    about each file separately took 40 s on a hard disk full of loose files."""
+    try:
+        with os.scandir(path) as it:
+            return sorted((e.name, e.path) for e in it if e.is_dir())
+    except OSError:
+        return []
+
+
 def downloaded_manga():
-    """Every manga you have .cbz files for - bookmarked or not (index first, then a disk sweep)."""
+    """Every manga you have .cbz files for - bookmarked or not (index first, then a disk sweep).
+    Reads the download drive, which may be asleep: only call it through bg(..., pool=DISK_POOL)."""
     groups = {}
     for r in DB["downloads"]:
         m = r.get("m") or {}
@@ -132,24 +143,19 @@ def downloaded_manga():
                                "cover": m.get("cover", ""), "name": source_label(m)})
         if not e["cover"]:
             e["cover"] = m.get("cover", "")
-    root, titles = S("dl_dir"), {t for _, t in groups}
-    if os.path.isdir(root):
-        for sname in sorted(os.listdir(root)):
-            sdir = os.path.join(root, sname)
-            if not os.path.isdir(sdir):
+    titles = {t for _, t in groups}
+    for sname, sdir in subdirs(S("dl_dir")):
+        for title, tdir in subdirs(sdir):
+            if (sname, title) in groups or title in titles:
                 continue
-            for title in sorted(os.listdir(sdir)):
-                tdir = os.path.join(sdir, title)
-                if (sname, title) in groups or title in titles or not os.path.isdir(tdir):
+            try:
+                if not any(f.lower().endswith(".cbz") for f in os.listdir(tdir)):
                     continue
-                try:
-                    if not any(f.lower().endswith(".cbz") for f in os.listdir(tdir)):
-                        continue
-                except OSError:
-                    continue
-                src = source_by_name(sname)
-                groups[(sname, title)] = {"source": src.id if src else "", "url": "", "title": title,
-                                          "cover": "", "name": sname}
+            except OSError:
+                continue
+            src = source_by_name(sname)
+            groups[(sname, title)] = {"source": src.id if src else "", "url": "", "title": title,
+                                      "cover": "", "name": sname}
     return list(groups.values())
 
 
@@ -932,6 +938,7 @@ NET_POOL = ThreadPoolExecutor(4)
 DETAIL_POOL = ThreadPoolExecutor(4)   # details page + its separate chapter-list page, in parallel
 IMG_POOL = ThreadPoolExecutor(12)
 PAGE_POOL = ThreadPoolExecutor(6)
+DISK_POOL = ThreadPoolExecutor(3)     # the download folder: never read it on the UI loop, the drive may be asleep
 # Decoded card thumbnails (memory only). Without this every section change decoded the
 # same covers from disk again, which is what made scrolling and menu switches feel rough.
 THUMB_CACHE: "OrderedDict[tuple[Any, ...], Image.Image]" = OrderedDict()

@@ -18,6 +18,7 @@ import time
 import flet as ft
 from PIL import Image, ImageOps
 
+import debuglog
 import enhance
 from sources import IMG_POOL, LOCAL, PAGE_POOL, Q, SOURCES
 from storage import DB, S, cache_path, log_error, save_db_soon
@@ -114,7 +115,10 @@ class Pump:
         self.dirty = True
 
     async def run(self):
+        debuglog.start()
         while True:
+            if not debuglog.quitting:
+                debuglog.beat()
             t0, n = time.perf_counter(), 0
             while time.perf_counter() - t0 < 0.014:
                 try:
@@ -122,12 +126,15 @@ class Pump:
                 except queue.Empty:
                     break
                 n += 1
+                t1 = time.perf_counter()
                 try:
                     cb(*res)
                 except Exception as ex:
                     log_error("ui callback", ex)
+                debuglog.slow(f"callback {getattr(cb, '__qualname__', cb)}", t1)
             if n or self.dirty:
                 self.dirty = False
+                t1 = time.perf_counter()
                 try:
                     self.page.update()
                     left, self.left = self.left, []
@@ -136,10 +143,12 @@ class Pump:
                             v.update()
                 except RuntimeError as ex:
                     if "destroyed session" in str(ex):
+                        debuglog.stopped(ex)
                         return                      # window closed
                     log_error("page.update", ex)
                 except Exception as ex:
                     log_error("page.update", ex)
+                debuglog.slow("page update", t1)
             await asyncio.sleep(0.016 if n else 0.035)
 
 

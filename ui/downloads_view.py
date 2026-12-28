@@ -7,8 +7,8 @@ import time
 import flet as ft
 
 from downloads import JOBS
-from sources import downloaded_manga, local_chapters_any
-from storage import DB, S, dl_records, pkey, save_db
+from sources import DISK_POOL, bg, downloaded_manga, local_chapters_any
+from storage import DB, S, dl_records, log_error, pkey, save_db
 
 from .core import cover_image, muted
 
@@ -34,16 +34,26 @@ def sync_done_jobs():
     return changed
 
 
-def delete_files(paths):
+def delete_files(paths, after):
+    """Delete the files on a worker, then update the index and call after() on the UI loop."""
     paths = set(paths)
+
+    def done(_, err):
+        if err:
+            log_error("delete downloads", err)
+        DB["downloads"][:] = [r for r in DB["downloads"] if r.get("path") not in paths]
+        save_db()
+        after()
+    bg(lambda: _remove(paths), done, pool=DISK_POOL)
+
+
+def _remove(paths):
     for p in paths:
         try:
             if os.path.exists(p):
                 os.remove(p)
         except OSError:
             pass
-    DB["downloads"][:] = [r for r in DB["downloads"] if r.get("path") not in paths]
-    save_db()
     for d in {os.path.dirname(p) for p in paths}:          # drop folders the delete left empty
         try:
             if os.path.isdir(d) and not os.listdir(d):
@@ -62,16 +72,28 @@ def confirm(app, title, text, on_yes, yes="Delete"):
 
 
 def delete_series_downloads(app, m, after=None):
-    chs = local_chapters_any(m)
-    if not chs:
-        return
+    def found(chs, err):
+        if not chs:
+            app.toast("No downloaded chapters found")
+            return
 
-    def go():
-        delete_files(chs.values())
-        app.toast(f"Deleted {len(chs)} chapter file(s)")
-        if after:
-            after()
-    confirm(app, "Delete downloads", f"Delete all {len(chs)} downloaded chapter file(s) of {m.get('title', '?')}?", go)
+        def gone():
+            app.toast(f"Deleted {len(chs)} chapter file(s)")
+            if after:
+                after()
+        confirm(app, "Delete downloads", f"Delete all {len(chs)} downloaded chapter file(s) of {m.get('title', '?')}?",
+                lambda: delete_files(chs.values(), gone))
+    bg(lambda: local_chapters_any(m), found, pool=DISK_POOL)
+
+
+def scan_disk():
+    """[(manga, {index: path}, MB)] for the On disk tab. Slow: worker only."""
+    out = []
+    for m in sorted(downloaded_manga(), key=lambda x: x.get("title", "").lower()):
+        chs = local_chapters_any(m)
+        if chs:
+            out.append((m, chs, sum(os.path.getsize(p) for p in chs.values() if os.path.exists(p)) / 1024 / 1024))
+    return out
 
 
 class DownloadsView:
@@ -81,6 +103,8 @@ class DownloadsView:
         self.app = app
         self.tab = "queue"
         self.open_series = set()
+        self.disk = None                    # last scan_disk(), None until the first one is back
+        self._scan = 0
         self.list = ft.ListView(expand=True, spacing=6, padding=ft.Padding.only(left=16, right=16, bottom=16))
         self.summary = muted("")
         self.tabs = ft.SegmentedButton(selected=["queue"], show_selected_icon=False,
@@ -120,8 +144,21 @@ class DownloadsView:
         if self.tab == "queue":
             self.render_queue()
         else:
+            self._scan += 1
+            n = self._scan
+            bg(scan_disk, lambda r, e: self.scanned(n, r, e), pool=DISK_POOL)
             self.render_disk()
         self.app.pump.mark()
+
+    def scanned(self, n, disk, err):
+        if n != self._scan:
+            return
+        if err:
+            log_error("downloads scan", err)
+        self.disk = disk or []
+        if self.tab == "disk":
+            self.render_disk()
+            self.app.pump.mark()
 
     # ----- queue -----
     def render_queue(self):
@@ -165,17 +202,16 @@ class DownloadsView:
 
     # ----- on disk -----
     def render_disk(self):
-        series = downloaded_manga()
+        if self.disk is None:
+            self.summary.value = "Reading the download folder…"
+            self.list.controls = []
+            return
         total = 0
         rows = []
-        for m in sorted(series, key=lambda x: x.get("title", "").lower()):
-            chs = local_chapters_any(m)
-            if not chs:
-                continue
+        for m, chs, size in self.disk:
             total += len(chs)
             key = (m.get("name"), m.get("title"))
             is_open = key in self.open_series
-            size = sum(os.path.getsize(p) for p in chs.values() if os.path.exists(p)) / 1024 / 1024
             head = ft.Container(ft.Row([
                 cover_image(m, 44, 62, 6),
                 ft.Column([ft.Text(m.get("title", "?"), weight=ft.FontWeight.BOLD, max_lines=1,
@@ -202,11 +238,12 @@ class DownloadsView:
                         ft.IconButton(ft.Icons.DELETE_OUTLINE, tooltip="Delete this chapter file",
                                       on_click=lambda e, p=p, t=t: confirm(self.app, "Delete chapter",
                                                                            f"Delete {t} from disk?",
-                                                                           lambda p=p: (delete_files([p]), self.render())))]),
+                                                                           lambda p=p: delete_files([p], self.render)))]),
                         padding=ft.Padding.only(left=64, right=10), height=40))
         self.summary.value = f"{total} chapter file(s) in {S('dl_dir')}" if total else "No downloaded chapters yet."
         self.list.controls = rows or [ft.Container(muted("Nothing on disk yet.", 14), padding=40)]
 
     def toggle(self, key):
         (self.open_series.discard if key in self.open_series else self.open_series.add)(key)
-        self.render()
+        self.render_disk()
+        self.app.pump.mark()
