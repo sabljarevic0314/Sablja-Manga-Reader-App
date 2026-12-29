@@ -3,6 +3,15 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.8.0 — 2026-12-29
+
+### Changed
+
+- Import: CBR, RAR, CB7 and 7Z files are read directly from where they are, like CBZ. They are no longer converted to a
+  second copy in the app's folder.
+- Copies made by older versions are removed on the first start, after checking that the original file is still there and
+  has the same pages. Your own files are not touched and reading progress is kept.
+
 ## 2.7.0 — 2026-12-29
 
 ### Added

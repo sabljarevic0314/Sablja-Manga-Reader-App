@@ -39,7 +39,7 @@ DEFAULTS = {"mode": MODES[0], "dl_delay": 1.0, "dl_order": "Oldest first",
             "reader_bar": True, "enhance": {}, "keys": {},
             "menu_icons": "Black and white"}
 
-APP_VERSION = "2.7.0"
+APP_VERSION = "2.8.0"
 
 KOFI = "https://ko-fi.com/sabljarevic"
 REPO_URL = "https://github.com/sabljarevic0314/Sablja-Manga-Reader-App"

@@ -8,7 +8,6 @@ import queue
 import re
 import threading
 import time
-import zipfile
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -18,6 +17,7 @@ import requests
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+import archives
 from config import IMG_ATTRS, MD_API, PAGE_SIZE, SRC_FILE, UA
 from storage import DB, S, cache_path, dl_records, log_error, pkey, safe
 
@@ -167,33 +167,20 @@ class _Resp:
 
 
 class LocalZip:
-    """Serves page bytes straight from a downloaded .cbz so the reader works offline."""
+    """Serves page bytes straight from a comic archive on disk (a download or one of your own files)."""
     name = "Local"
     nsfw = False
 
     def get(self, url):
         _, path, member = url.split("|", 2)
-        with zipfile.ZipFile(path) as z:
-            return _Resp(z.read(member))
+        return _Resp(archives.read(path, member))
 
 
 LOCAL = LocalZip()
 
 
-def nat_key(s):
-    """Sort key that puts 'page 2' before 'page 10'."""
-    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"[0-9]+|[^0-9]+", str(s).lower())]
-
-
-def image_names(names):
-    """The page images of an archive, in reading order (skips ComicInfo.xml, macOS leftovers, …)."""
-    return sorted((n for n in names if re.search(r"\.(?:jpe?g|png|webp|gif|bmp|avif)$", n, re.I)
-                   and "__MACOSX" not in n and not os.path.basename(n).startswith("._")), key=nat_key)
-
-
 def cbz_pages(path):
-    with zipfile.ZipFile(path) as z:
-        return [f"cbz|{path}|{n}" for n in image_names(z.namelist())]
+    return [archives.page_url(path, n) for n in archives.names(path)]
 
 # ---------------- sources ----------------
 # Fake entries that people testing a site's security leave in its listings (callback hosts of scan tools).

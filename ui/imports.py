@@ -3,7 +3,7 @@
 import flet as ft
 
 import localfiles as lf
-from sources import bg
+from sources import DISK_POOL, bg
 from storage import DB, S, pkey
 
 from .core import muted, post, setv
@@ -40,6 +40,9 @@ class ImportView:
         self.control = ft.Column([ft.Container(ft.Column([bar, self.status], spacing=6, tight=True), padding=ft.Padding.only(left=16, right=16, bottom=10)),
                                   ft.Stack([self.grid, self.empty], expand=True, fit=ft.StackFit.EXPAND)],
                                  spacing=0, expand=True)
+        old = lf.copies()
+        if old:
+            bg(lambda: lf.find_originals(old), self.originals_found, pool=DISK_POOL)
 
     def _search(self, e):
         self.query = (e.control.value or "").strip().lower().replace("’", "'")
@@ -115,3 +118,9 @@ class ImportView:
             text += f"{'. ' if text else ''}{len(errs)} couldn't be opened ({errs[0][:110]})"
         self.show()
         self.say(text)
+
+    def originals_found(self, found, err):
+        if found:
+            freed = lf.use_originals(found)
+            self.show()
+            self.say(f"CBR files are now read from where they are. Removed {freed / 1024 ** 3:.1f} GB of converted copies.")

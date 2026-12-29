@@ -161,7 +161,9 @@ def prune_cache(max_bytes=1.5 * 1024 ** 3):
         with os.scandir(CACHE) as it:
             for e in it:
                 try:
-                    if e.is_file():
+                    if e.is_dir() and e.name.startswith("unpack_"):       # left by a crash (archives.py)
+                        shutil.rmtree(e.path, ignore_errors=True)
+                    elif e.is_file():
                         st = e.stat()
                         files.append((st.st_mtime, st.st_size, e.path))
                         total += st.st_size

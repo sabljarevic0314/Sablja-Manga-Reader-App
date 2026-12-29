@@ -1,24 +1,20 @@
-"""Your own comic files: CBZ/ZIP are read where they are, CBR/RAR/7Z are converted once to a CBZ in
-data\\imported. DB["imports"] holds one entry per series; your original files are never changed."""
+"""Your own comic files, read where they are (archives.py); they are never copied or changed.
+DB["imports"] holds one entry per series. data\\imported only has CBZ copies made of CBR files before 2.8."""
 
 import hashlib
 import os
 import re
-import shutil
-import subprocess
-import tempfile
 import time
-import zipfile
 
 from config import DATA
 from desktop import norm_title
-from sources import cbz_pages, image_names, nat_key
+from archives import nat_key
+from sources import cbz_pages
 from storage import DB, pkey, save_db
 
 LOCAL_ID = "local"
 IMPORT_DIR = os.path.join(DATA, "imported")
 EXTS = ("cbz", "cbr", "zip", "rar", "cb7", "7z")
-TAR = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "tar.exe")   # reads RAR and 7z on Windows 11
 
 _TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}")
 _NUM = r"\d+(?:\.\d+)?"
@@ -75,43 +71,6 @@ def find_archives(paths):
     return sorted({os.path.abspath(p) for p in out}, key=nat_key)
 
 
-def to_cbz(path):
-    """Path of a readable CBZ for this archive (the file itself when it already is a zip)."""
-    if zipfile.is_zipfile(path):
-        return path
-    st = os.stat(path)
-    dest = os.path.join(IMPORT_DIR, hashlib.md5(f"{path}|{st.st_size}|{st.st_mtime}".encode()).hexdigest() + ".cbz")
-    if os.path.exists(dest):
-        return dest
-    if not os.path.exists(TAR):
-        raise RuntimeError("Windows' tar.exe is missing, so CBR files can't be opened")
-    os.makedirs(IMPORT_DIR, exist_ok=True)
-    work = tempfile.mkdtemp(dir=IMPORT_DIR)
-    try:
-        src, out = os.path.join(work, "in.bin"), os.path.join(work, "out")     # plain names: no encoding trouble
-        os.mkdir(out)
-        try:
-            os.link(path, src)
-        except OSError:
-            shutil.copyfile(path, src)
-        r = subprocess.run([TAR, "-xf", src, "-C", out], capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
-        files = [os.path.relpath(os.path.join(d, f), out) for d, _s, fs in os.walk(out) for f in fs
-                 if not os.path.islink(os.path.join(d, f))]
-        names = image_names(files)
-        if r.returncode or not names:             # a partly unpacked comic would silently miss pages
-            msg = r.stderr.decode("utf-8", "replace").strip().splitlines()
-            raise RuntimeError(msg[0][:120] if msg else "no pages inside")
-        tmp = os.path.join(work, "out.cbz")
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
-            for n in names:
-                z.write(os.path.join(out, n), n.replace("\\", "/"))
-        os.replace(tmp, dest)
-        return dest
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-
-
 def prepare(paths, progress=None):
     """Worker: ([(series, chapter)], [error text]). Touches no DB."""
     files, out, errs = find_archives(paths), [], []
@@ -129,13 +88,12 @@ def prepare(paths, progress=None):
             progress(i + 1, len(files))
         stem = os.path.splitext(os.path.basename(f))[0]
         try:
-            cbz = to_cbz(f)
-            pages = cbz_pages(cbz)
+            pages = cbz_pages(f)
             if not pages:
                 raise RuntimeError("no pages inside")
             d = os.path.dirname(f)
             series = titles.get(d) or series_name(stem) or os.path.basename(d) or stem
-            out.append((series, {"title": stem, "url": "file:" + f, "path": cbz, "cover": pages[0]}))
+            out.append((series, {"title": stem, "url": "file:" + f, "path": f, "cover": pages[0]}))
         except Exception as e:
             errs.append(f"{os.path.basename(f)}: {e}")
     return out, errs
@@ -247,6 +205,51 @@ def regroup():
     save_db()
 
 
+def _is_copy(path):
+    return os.path.normcase(os.path.dirname(os.path.abspath(path))) == os.path.normcase(os.path.abspath(IMPORT_DIR))
+
+
+def copies():
+    """[(url, path)] of files still read from a converted copy (made before 2.8)."""
+    return [(c["url"], c["path"]) for e in DB["imports"] for c in e["chapters"] if _is_copy(c["path"])]
+
+
+def find_originals(items):
+    """Worker: [(url, copy, cover)] of the copies whose original file is there and has the same pages."""
+    out = []
+    for url, copy in items:
+        try:
+            pages = cbz_pages(url[5:])
+            if pages and (not os.path.exists(copy)
+                          or [p.split("|", 2)[2] for p in pages] == [p.split("|", 2)[2] for p in cbz_pages(copy)]):
+                out.append((url, copy, pages[0]))
+        except Exception:                         # drive not connected, file gone: keep reading the copy
+            pass
+    return out
+
+
+def use_originals(found):
+    """UI thread: read these files from the original and delete the copies. Returns the bytes freed."""
+    new, freed = {url: (copy, cover) for url, copy, cover in found}, 0
+    for e in DB["imports"]:
+        mine = [c for c in e["chapters"] if c["url"] in new and c["path"] == new[c["url"]][0]]
+        for c in mine:
+            c.update(path=c["url"][5:], cover=new[c["url"]][1])
+        if mine:
+            _move_state("local:" + e["id"], e)    # new cover
+    save_db()
+    used = {path for _url, path in copies()}
+    for copy, _cover in new.values():
+        if copy not in used:
+            try:
+                size = os.path.getsize(copy)
+                os.remove(copy)
+                freed += size
+            except OSError:
+                pass
+    return freed
+
+
 def manga(e):
     return {"source": LOCAL_ID, "url": "local:" + e["id"], "title": e["title"],
             "cover": e["chapters"][0]["cover"] if e["chapters"] else ""}
@@ -274,7 +277,7 @@ def remove(url):
     DB["imports"].remove(e)
     save_db()
     for c in e["chapters"]:
-        if os.path.dirname(os.path.abspath(c["path"])) == os.path.abspath(IMPORT_DIR):
+        if _is_copy(c["path"]):
             try:
                 os.remove(c["path"])
             except OSError:
