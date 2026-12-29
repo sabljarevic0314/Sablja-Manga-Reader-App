@@ -17,7 +17,7 @@ LOG = os.path.join(DATA, "debug.log")
 LOG_MAX = 1024 * 1024                # then it moves to debug.log.old
 STALL_S = 2.0
 SLOW_S = 0.15
-TITLE = "Sablja Manga Reader App"
+TITLE = "Sablja Manga Reader"
 
 _lock = threading.Lock()
 _beat = 0.0                          # 0 = the UI loop is not running

@@ -8,9 +8,11 @@ All notable changes to Sablja Reader are listed here. The app version is shown i
 ### Added
 
 - Settings → Look → Menu icons: black and white (the new default) or colored.
+- Donate, updates and light/dark buttons at the top right, the same as in the other Sablja apps.
 
 ### Changed
 
+- The app is called Sablja Manga Reader (without "App").
 - The top bar is part of the page and the menu reaches the top edge. Minimize, maximize and close are plain buttons
   that light up under the mouse, red for close.
 

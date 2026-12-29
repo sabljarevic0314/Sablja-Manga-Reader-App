@@ -1,6 +1,10 @@
 """Minimize, maximize and close in the app's own top row: the Windows title bar is hidden, so the window is one piece."""
 
+import webbrowser
+
 import flet as ft
+
+from config import KOFI
 
 
 def button_style(close: bool = False) -> ft.ButtonStyle:
@@ -12,6 +16,14 @@ def button_style(close: bool = False) -> ft.ButtonStyle:
     return ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8), overlay_color=ft.Colors.TRANSPARENT, padding=0,
                           bgcolor={state.PRESSED: down, state.HOVERED: over, state.DEFAULT: ft.Colors.TRANSPARENT},
                           icon_color={state.PRESSED: hot, state.HOVERED: hot, state.DEFAULT: ink})
+
+
+def app_buttons(app):
+    """Donate, updates, light or dark: the same three, in this order, in every Sablja app."""
+    return ft.Row([ft.IconButton(ft.Icons.FAVORITE, icon_color="#ff5e5b", tooltip="Donate on Ko-fi (opens your browser)",
+                                 on_click=lambda e: webbrowser.open(KOFI)),
+                   ft.IconButton(ft.Icons.SYSTEM_UPDATE_ALT, tooltip="Updates", on_click=app.updates.window),
+                   ft.IconButton(ft.Icons.CONTRAST, tooltip="Light or dark", on_click=app.flip)], spacing=4, tight=True)
 
 
 def window_buttons(app):

@@ -18,7 +18,7 @@ from .core import Keep, Pump, apply_theme, muted, post, setv
 from .gifs import GifSpot
 from .keys import action_for
 from .updates import Updates
-from .winbar import window_buttons
+from .winbar import app_buttons, window_buttons
 
 NAV = [("Library", ft.Icons.COLLECTIONS_BOOKMARK_OUTLINED, ft.Icons.COLLECTIONS_BOOKMARK),
        ("History", ft.Icons.HISTORY, ft.Icons.HISTORY),
@@ -82,7 +82,7 @@ class App:
     def set_tray(self):
         want = bool(S("notify_new")) and HAVE_TRAY
         if want and self.tray is None:
-            self.tray = Tray(make_icon(64), post, [("Open Sablja Manga Reader App", self.restore, True),
+            self.tray = Tray(make_icon(64), post, [("Open Sablja Manga Reader", self.restore, True),
                                                    ("Quit", lambda: self.page.run_task(self.quit), False)])
             if not self.tray.start():
                 self.tray = None
@@ -93,7 +93,7 @@ class App:
     def notify(self, title, text):
         if self.tray is not None:
             if self._locked:                    # a toast must not show titles while the app is locked
-                title, text = "Sablja Manga Reader App", title
+                title, text = "Sablja Manga Reader", title
             self.tray.notify(title, text)
 
     def restore(self):
@@ -137,7 +137,7 @@ class App:
         from .reader import ReaderView
         from .settings import SettingsView
         page = self.page
-        page.title = "Sablja Manga Reader App"
+        page.title = "Sablja Manga Reader"
         page.padding = 0
         page.spacing = 0
         apply_theme(page)
@@ -164,7 +164,7 @@ class App:
             self.header_extra,
             ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.toggle_full()),
             ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip="Settings", on_click=lambda e: self.show("Settings")),
-            window_buttons(self)], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            app_buttons(self), window_buttons(self)], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding.only(left=18, right=14, top=8))
         self.body = ft.Stack([], fit=ft.StackFit.EXPAND, expand=True)    # views stay in here once opened
         self.keeps = {}
@@ -190,6 +190,14 @@ class App:
         i = self.rail.selected_index
         if i is not None:
             self.rail.indicator_color = ink(NAV[i][0])
+
+    def flip(self, e=None):
+        setv("paper", "Black" if S("paper") == "White" else "White")
+        apply_theme(self.page)
+        self.color_rail()
+        if self.cur == "Settings":
+            self.views["Settings"].show()       # its theme list shows the new choice
+        self.pump.mark()
 
     def show(self, name, back=None):
         t0 = time.perf_counter()
@@ -290,7 +298,7 @@ class App:
             self.pump.mark()
 
         field.on_submit = go
-        self.page.show_dialog(ft.AlertDialog(modal=True, title=ft.Text("Sablja Manga Reader App is locked"),
+        self.page.show_dialog(ft.AlertDialog(modal=True, title=ft.Text("Sablja Manga Reader is locked"),
                                              content=ft.Column([field, msg], tight=True),
                                              actions=[ft.TextButton("Close app", on_click=lambda e: self.page.run_task(self.quit)),
                                                       ft.FilledButton("Unlock", on_click=go)]))

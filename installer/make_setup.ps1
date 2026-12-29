@@ -1,4 +1,4 @@
-# Build dist\SabljaMangaReaderApp-Setup.exe - a normal Windows installer (NSIS).
+# Build dist\SabljaMangaReader-Setup.exe - a normal Windows installer (NSIS).
 # Uses makensis if it is on PATH, otherwise downloads the portable NSIS into installer\tools.
 #
 #   powershell -ExecutionPolicy Bypass -File installer\make_setup.ps1
@@ -64,7 +64,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "makensis failed (exit $LASTEXITCODE)" }
 } finally { Pop-Location }
 
-$out = Join-Path $root "dist\SabljaMangaReaderApp-Setup.exe"
+$out = Join-Path $root "dist\SabljaMangaReader-Setup.exe"
 if (-not (Test-Path $out)) { throw "installer was not produced" }
 Write-Host ""
 Write-Host "Done." -ForegroundColor Green

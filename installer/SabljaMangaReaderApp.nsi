@@ -1,4 +1,4 @@
-; Sablja Manga Reader App - per-user installer (NSIS).
+; Sablja Manga Reader - per-user installer (NSIS).
 ; (Install folder and registry keys keep the old "SabljaReader" id on purpose: existing installs and their
 ; data\ folder upgrade in place.)
 ; Build with:  installer\make_setup.ps1     (or: makensis installer\SabljaMangaReaderApp.nsi)
@@ -9,7 +9,7 @@
 Unicode true
 !include "MUI2.nsh"
 
-Name "Sablja Manga Reader App"
+Name "Sablja Manga Reader"
 ; make_setup.ps1 passes the version from config.py's APP_VERSION; this fallback is only
 ; for running makensis directly.
 !ifndef APP_VERSION
@@ -17,13 +17,13 @@ Name "Sablja Manga Reader App"
 !endif
 VIProductVersion "${APP_VERSION}.0"
 VIFileVersion "${APP_VERSION}.0"
-VIAddVersionKey "ProductName" "Sablja Manga Reader App"
-VIAddVersionKey "CompanyName" "Sablja Manga Reader App"
-VIAddVersionKey "FileDescription" "Sablja Manga Reader App Installer"
+VIAddVersionKey "ProductName" "Sablja Manga Reader"
+VIAddVersionKey "CompanyName" "Sablja Manga Reader"
+VIAddVersionKey "FileDescription" "Sablja Manga Reader Installer"
 VIAddVersionKey "FileVersion" "${APP_VERSION}.0"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}.0"
-VIAddVersionKey "LegalCopyright" "Sablja Manga Reader App"
-OutFile "..\dist\SabljaMangaReaderApp-Setup.exe"
+VIAddVersionKey "LegalCopyright" "Sablja Manga Reader"
+OutFile "..\dist\SabljaMangaReader-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\SabljaReader"
 InstallDirRegKey HKCU "Software\SabljaReader" "InstallDir"
 RequestExecutionLevel user
@@ -31,14 +31,14 @@ SetCompressor /SOLID lzma
 
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\SabljaMangaReaderApp.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Start Sablja Manga Reader App"
-!define MUI_FINISHPAGE_TEXT "Sablja Manga Reader App is installed.$\r$\n$\r$\nYour library, progress and downloaded chapters are kept in:$\r$\n$INSTDIR\data"
+!define MUI_FINISHPAGE_RUN_TEXT "Start Sablja Manga Reader"
+!define MUI_FINISHPAGE_TEXT "Sablja Manga Reader is installed.$\r$\n$\r$\nYour library, progress and downloaded chapters are kept in:$\r$\n$INSTDIR\data"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "Sablja Manga Reader App will be removed. Your library, progress and downloaded chapters in $INSTDIR\data are kept."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Sablja Manga Reader will be removed. Your library, progress and downloaded chapters in $INSTDIR\data are kept."
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -49,7 +49,7 @@ Function .onInit
   System::Call 'kernel32::SetEnvironmentVariable(t "PYINSTALLER_RESET_ENVIRONMENT", t "1")'
 FunctionEnd
 
-Section "Sablja Manga Reader App" SecMain
+Section "Sablja Manga Reader" SecMain
   SetShellVarContext current
   ; A running copy would lock the exe. Ask it to close first (it saves db.json on the way out), then
   ; force what's left. /T takes the Flutter window (flet.exe, a child process) down with it.
@@ -74,9 +74,9 @@ Section "Sablja Manga Reader App" SecMain
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\SabljaReader" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "DisplayName" "Sablja Manga Reader App"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "DisplayName" "Sablja Manga Reader"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "DisplayVersion" "${APP_VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "Publisher" "Sablja Manga Reader App"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "Publisher" "Sablja Manga Reader"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "DisplayIcon" "$INSTDIR\SabljaMangaReaderApp.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -89,11 +89,16 @@ Section "Sablja Manga Reader App" SecMain
   Delete "$SMPROGRAMS\Sablja Reader\Sablja Reader.lnk"
   Delete "$SMPROGRAMS\Sablja Reader\Uninstall Sablja Reader.lnk"
   RMDir "$SMPROGRAMS\Sablja Reader"
+  ; and then "Sablja Manga Reader App"
+  Delete "$DESKTOP\Sablja Manga Reader App.lnk"
+  Delete "$SMPROGRAMS\Sablja Manga Reader App\Sablja Manga Reader App.lnk"
+  Delete "$SMPROGRAMS\Sablja Manga Reader App\Uninstall Sablja Manga Reader App.lnk"
+  RMDir "$SMPROGRAMS\Sablja Manga Reader App"
 
-  CreateDirectory "$SMPROGRAMS\Sablja Manga Reader App"
-  CreateShortCut "$SMPROGRAMS\Sablja Manga Reader App\Sablja Manga Reader App.lnk" "$INSTDIR\SabljaMangaReaderApp.exe"
-  CreateShortCut "$SMPROGRAMS\Sablja Manga Reader App\Uninstall Sablja Manga Reader App.lnk" "$INSTDIR\uninstall.exe"
-  CreateShortCut "$DESKTOP\Sablja Manga Reader App.lnk" "$INSTDIR\SabljaMangaReaderApp.exe"
+  CreateDirectory "$SMPROGRAMS\Sablja Manga Reader"
+  CreateShortCut "$SMPROGRAMS\Sablja Manga Reader\Sablja Manga Reader.lnk" "$INSTDIR\SabljaMangaReaderApp.exe"
+  CreateShortCut "$SMPROGRAMS\Sablja Manga Reader\Uninstall Sablja Manga Reader.lnk" "$INSTDIR\uninstall.exe"
+  CreateShortCut "$DESKTOP\Sablja Manga Reader.lnk" "$INSTDIR\SabljaMangaReaderApp.exe"
 
   ; Windows keeps the old icon for an exe path it has seen: SHCNE_ASSOCCHANGED makes it reload icons
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -109,10 +114,10 @@ Section "Uninstall"
   Delete "$INSTDIR\SabljaMangaReaderApp.exe"
   Delete "$INSTDIR\sources.json"
   Delete "$INSTDIR\uninstall.exe"
-  Delete "$DESKTOP\Sablja Manga Reader App.lnk"
-  Delete "$SMPROGRAMS\Sablja Manga Reader App\Sablja Manga Reader App.lnk"
-  Delete "$SMPROGRAMS\Sablja Manga Reader App\Uninstall Sablja Manga Reader App.lnk"
-  RMDir "$SMPROGRAMS\Sablja Manga Reader App"
+  Delete "$DESKTOP\Sablja Manga Reader.lnk"
+  Delete "$SMPROGRAMS\Sablja Manga Reader\Sablja Manga Reader.lnk"
+  Delete "$SMPROGRAMS\Sablja Manga Reader\Uninstall Sablja Manga Reader.lnk"
+  RMDir "$SMPROGRAMS\Sablja Manga Reader"
   DeleteRegKey HKCU "Software\SabljaReader"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SabljaReader"
   ; data\ (library, progress, cache, downloads) is deliberately left in place

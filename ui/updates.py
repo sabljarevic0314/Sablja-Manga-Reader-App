@@ -15,17 +15,37 @@ from sources import bg
 from storage import S, backup_db, load_update_state, log_error, save_update_state
 from updater import download_release_asset, fetch_latest_release, running_installed, version_key
 
-from .core import muted
+from .core import muted, setv
 
 
 class Updates:
     def __init__(self, app):
         self.app = app
         self.busy = False
-        self.status = muted("", 12)              # shown in Settings → Updates
+        self.status, self.status_w = muted("", 12), muted("", 12)     # shown in Settings → Updates and in the window
+        self.open = False                        # the window is showing
 
     def say(self, text):
-        self.status.value = text
+        self.status.value = self.status_w.value = text
+        self.app.pump.mark()
+
+    def window(self, e=None):
+        page = self.app.page
+
+        def closed(e):
+            self.open = False
+        self.open, self.status_w.value = True, ""
+        page.show_dialog(ft.AlertDialog(
+            title=ft.Text("Updates", size=20), on_dismiss=closed,
+            content=ft.Column([
+                ft.Text(f"Installed version: {APP_VERSION}"), self.status_w,
+                ft.Switch(label="Check once a day when the app starts", value=bool(S("update_auto")),
+                          on_change=lambda e: setv("update_auto", bool(e.control.value))),
+                muted("The check only asks GitHub for the newest version. Your library stays as it is, and nothing is installed "
+                      "without your OK.", 13)], tight=True, width=480, spacing=10),
+            actions=[ft.TextButton("Close", on_click=lambda e: page.pop_dialog()),
+                     ft.TextButton("Open release page", on_click=lambda e: self.open_page()),
+                     ft.FilledButton("Check now", icon=ft.Icons.REFRESH, on_click=lambda e: self.check(manual=True))]))
         self.app.pump.mark()
 
     def check(self, manual=False):
@@ -125,7 +145,7 @@ class Updates:
         page.show_dialog(ft.AlertDialog(
             title=ft.Text("Install update"),
             content=ft.Text(f"Download version {tag} and run the installer now?\n\nYour library and progress stay "
-                            f"in {DATA}, and db.json is backed up first. Sablja Manga Reader App closes while the "
+                            f"in {DATA}, and db.json is backed up first. Sablja Manga Reader closes while the "
                             "installer runs."),
             actions=[ft.TextButton("Cancel", on_click=lambda e: page.pop_dialog()),
                      ft.FilledButton("Install", on_click=go)]))

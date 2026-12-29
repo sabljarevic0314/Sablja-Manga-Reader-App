@@ -11,15 +11,15 @@ Set-Location $PSScriptRoot
 $cfg = Get-Content config.py -Raw
 if ($cfg -notmatch '(?m)^APP_VERSION\s*=\s*"([^"]+)"') { throw "Could not read APP_VERSION from config.py" }
 $ver = $Matches[1]
-Write-Host "Building Sablja Manga Reader App $ver"
+Write-Host "Building Sablja Manga Reader $ver"
 
 $py = if (Test-Path .venv\Scripts\python.exe) { ".venv\Scripts\python.exe" } else { "python" }
 & $py -m flet_cli.cli pack main.py -y `
     --name SabljaMangaReaderApp --icon SabljaMangaReaderApp.ico --distpath dist `
     --add-data "assets/gifs:assets/gifs" `
     --hidden-import pystray._win32 `
-    --product-name "Sablja Manga Reader App" --file-description "Sablja Manga Reader App" --company-name "Sablja Manga Reader App" `
-    --product-version $ver --file-version "$ver.0" --copyright "Sablja Manga Reader App"
+    --product-name "Sablja Manga Reader" --file-description "Sablja Manga Reader" --company-name "Sablja Manga Reader" `
+    --product-version $ver --file-version "$ver.0" --copyright "Sablja Manga Reader"
 if ($LASTEXITCODE -ne 0) { throw "flet pack failed (exit $LASTEXITCODE)" }
 Remove-Item SabljaMangaReaderApp.spec -ErrorAction SilentlyContinue
 

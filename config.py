@@ -41,6 +41,7 @@ DEFAULTS = {"mode": MODES[0], "dl_delay": 1.0, "dl_order": "Oldest first",
 
 APP_VERSION = "2.7.0"
 
+KOFI = "https://ko-fi.com/sabljarevic"
 REPO_URL = "https://github.com/sabljarevic0314/Sablja-Manga-Reader-App"
 GITHUB_API = "https://api.github.com/repos/sabljarevic0314/Sablja-Manga-Reader-App/releases/latest"
-UPDATE_ASSET = "SabljaMangaReaderApp-Setup.exe"
+UPDATE_ASSET = "SabljaMangaReader-Setup.exe"    # older versions look for the two names release.yml copies it to
