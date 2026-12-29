@@ -36,9 +36,10 @@ DEFAULTS = {"mode": MODES[0], "dl_delay": 1.0, "dl_order": "Oldest first",
             "start_fullscreen": True,
             "update_auto": True, "goal_chapters": 5, "goal_minutes": 30, "gifs": True,
             "lib_sort": "Recent", "imp_sort": "Title", "lib_size": "M", "last_source": "", "reader_zoom": 1.0,
-            "reader_bar": True, "enhance": {}, "keys": {}}
+            "reader_bar": True, "enhance": {}, "keys": {},
+            "menu_icons": "Black and white"}
 
-APP_VERSION = "2.6.0"
+APP_VERSION = "2.7.0"
 
 REPO_URL = "https://github.com/sabljarevic0314/Sablja-Manga-Reader-App"
 GITHUB_API = "https://api.github.com/repos/sabljarevic0314/Sablja-Manga-Reader-App/releases/latest"

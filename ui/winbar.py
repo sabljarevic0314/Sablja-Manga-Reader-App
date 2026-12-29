@@ -1,25 +1,17 @@
-"""The app's own title bar pieces: glossy minimize / maximize / close buttons (the Windows title bar is hidden)."""
+"""Minimize, maximize and close in the app's own top row: the Windows title bar is hidden, so the window is one piece."""
 
 import flet as ft
 
-BALLS = [("Minimize", ft.Icons.REMOVE, ("#fff3c4", "#ffc02e", "#d18a00")),
-         ("Maximize", ft.Icons.CROP_SQUARE, ("#c9ffd0", "#2fd147", "#0f8f26")),
-         ("Close", ft.Icons.CLOSE, ("#ffd0cc", "#ff5a50", "#c4201a"))]
 
-
-def _ball(tip, glyph, colors, fn):
-    """Lit from the top left, with a soft glow of its own colour around it."""
-    c = ft.Container(ft.Icon(glyph, size=11, color="#cc1a1a1a"), width=24, height=24, border_radius=12,
-                     alignment=ft.Alignment(0, 0), tooltip=tip, on_click=fn, animate_scale=120,
-                     gradient=ft.RadialGradient(list(colors), center=ft.Alignment(-0.3, -0.55), radius=0.95,
-                                                stops=[0.0, 0.45, 1.0]),
-                     border=ft.Border.all(1, "#40ffffff"),
-                     shadow=ft.BoxShadow(blur_radius=9, color="#66" + colors[1][1:]))
-
-    def hover(e):
-        c.scale = 1.15 if e.data in (True, "true") else 1
-    c.on_hover = hover
-    return c
+def button_style(close: bool = False) -> ft.ButtonStyle:
+    """A plain icon that gets a clearly visible box under the mouse, red for close."""
+    over, down = (("#E81123", "#B00D1B") if close else
+                  (ft.Colors.with_opacity(0.24, ft.Colors.ON_SURFACE), ft.Colors.with_opacity(0.36, ft.Colors.ON_SURFACE)))
+    state, ink = ft.ControlState, ft.Colors.ON_SURFACE
+    hot = ft.Colors.WHITE if close else ink
+    return ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8), overlay_color=ft.Colors.TRANSPARENT, padding=0,
+                          bgcolor={state.PRESSED: down, state.HOVERED: over, state.DEFAULT: ft.Colors.TRANSPARENT},
+                          icon_color={state.PRESSED: hot, state.HOVERED: hot, state.DEFAULT: ink})
 
 
 def window_buttons(app):
@@ -36,5 +28,8 @@ def window_buttons(app):
             w.maximized = not w.maximized
             app.pump.mark()
 
-    fns = [mini, zoom, lambda e: app.page.run_task(app.quit)]
-    return ft.Row([_ball(*b, fn) for b, fn in zip(BALLS, fns)], spacing=11, tight=True)
+    return ft.Row([ft.Container(width=1, height=22, bgcolor=ft.Colors.OUTLINE_VARIANT, margin=ft.Margin.symmetric(horizontal=6)),
+                   *[ft.IconButton(icon, icon_size=18, tooltip=tip, on_click=fn, width=40, height=36,
+                                   style=button_style(tip == "Close")) for icon, tip, fn in (
+                       (ft.Icons.REMOVE, "Minimize", mini), (ft.Icons.CROP_SQUARE, "Maximize", zoom),
+                       (ft.Icons.CLOSE, "Close", lambda e: app.page.run_task(app.quit)))]], spacing=2, tight=True)

@@ -29,7 +29,7 @@ NAV = [("Library", ft.Icons.COLLECTIONS_BOOKMARK_OUTLINED, ft.Icons.COLLECTIONS_
        ("Random", ft.Icons.CASINO_OUTLINED, ft.Icons.CASINO),
        ("Import", ft.Icons.FILE_OPEN_OUTLINED, ft.Icons.FILE_OPEN),
        ("Downloads", ft.Icons.DOWNLOAD_OUTLINED, ft.Icons.DOWNLOAD)]
-# every menu icon has its own colour: (on the Black theme, on the White theme)
+# with Settings > Look > Menu icons on Colored, every icon has its own colour: (on the Black theme, on the White theme)
 NAV_COLORS = {"Library": ("#4fc3f7", "#0277bd"), "History": ("#ffb74d", "#c25e00"), "Rating": ("#ffd54f", "#9a7200"),
               "Loved": ("#ff6b8b", "#d81b50"), "Sources": ("#4dd0a8", "#00796b"), "Search": ("#7aa2ff", "#2f56d6"),
               "Random": ("#c58bff", "#8430d8"), "Import": ("#ff8a65", "#cf3f13"), "Downloads": ("#81d46b", "#3a7d23")}
@@ -157,32 +157,21 @@ class App:
         self.color_rail()
         self.gif = GifSpot(self, RAIL_W, 96)
         self.side = ft.Container(ft.Column([self.rail, self.gif.control], spacing=0), width=RAIL_W)
-        self.title = ft.Text("", size=14, weight=ft.FontWeight.W_600)
+        self.title = ft.Text("", size=22, weight=ft.FontWeight.BOLD, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
         self.header_extra = ft.Row([], spacing=4)
-
-        def tool(icon, tip, fn):
-            return ft.IconButton(icon, tooltip=tip, on_click=fn, icon_size=17, width=32, height=30, padding=0,
-                                 style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=7)))
-        tools = ft.Row([self.header_extra,
-                        tool(ft.Icons.FULLSCREEN, "Full screen", lambda e: self.toggle_full()),
-                        tool(ft.Icons.SETTINGS_OUTLINED, "Settings", lambda e: self.show("Settings")),
-                        ft.Container(width=1, height=22, bgcolor=ft.Colors.OUTLINE_VARIANT,
-                                     margin=ft.Margin.symmetric(horizontal=8)),
-                        window_buttons(self)], spacing=4, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.header = ft.Container(ft.Stack([
-            ft.WindowDragArea(ft.Container(self.title, alignment=ft.Alignment(0, 0), height=HEADER_H),
-                              left=0, right=0, top=0, bottom=0),
-            ft.Container(tools, right=16, top=0, bottom=0, alignment=ft.Alignment(1, 0))]),
-            height=HEADER_H, border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            gradient=ft.LinearGradient([ft.Colors.SURFACE_CONTAINER_HIGHEST, ft.Colors.SURFACE_CONTAINER_LOW],
-                                       begin=ft.Alignment(0, -1), end=ft.Alignment(0, 1)))
+        self.header = ft.Container(ft.Row([
+            ft.WindowDragArea(ft.Container(self.title, alignment=ft.Alignment(-1, 0), height=HEADER_H), expand=True),
+            self.header_extra,
+            ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.toggle_full()),
+            ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip="Settings", on_click=lambda e: self.show("Settings")),
+            window_buttons(self)], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            padding=ft.Padding.only(left=18, right=14, top=8))
         self.body = ft.Stack([], fit=ft.StackFit.EXPAND, expand=True)    # views stay in here once opened
         self.keeps = {}
-        self.gap = ft.Container(height=10)
-        self.main = ft.Column([self.gap, self.body], spacing=0, expand=True)
+        self.gap = ft.Container(height=8)
+        self.main = ft.Column([self.header, self.gap, self.body], spacing=0, expand=True)
         self.divider = ft.VerticalDivider(width=1)
-        page.add(ft.Column([self.header, ft.Row([self.side, self.divider, self.main], spacing=0, expand=True)],
-                           spacing=0, expand=True))
+        page.add(ft.Row([self.side, self.divider, self.main], spacing=0, expand=True))
         page.overlay.append(self.gif.bubble)
         page.on_keyboard_event = self.on_key
         page.on_resize = self.on_resize
@@ -190,14 +179,17 @@ class App:
         self.gif.next()
 
     def color_rail(self):
-        """Colours of the menu icons for the current theme."""
+        """Colours of the menu icons for the current theme: black and white like the logo, or one for each page."""
         light = S("paper") == "White"
+
+        def ink(name):
+            return NAV_COLORS[name][light] if S("menu_icons") == "Colored" else "#101114" if light else "#ffffff"
         for (name, _, _), d in zip(NAV, self.rail.destinations):
-            d.icon.color = NAV_COLORS[name][light]
+            d.icon.color = ink(name)
             d.selected_icon.color = "#ffffff" if light else "#101114"
         i = self.rail.selected_index
         if i is not None:
-            self.rail.indicator_color = NAV_COLORS[NAV[i][0]][light]
+            self.rail.indicator_color = ink(NAV[i][0])
 
     def show(self, name, back=None):
         t0 = time.perf_counter()

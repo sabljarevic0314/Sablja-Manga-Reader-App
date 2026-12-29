@@ -126,8 +126,12 @@ class SettingsView:
             apply_theme(self.app.page)
             self.app.color_rail()
             self.app.pump.mark()
+        def menu(v):
+            self.app.color_rail()
+            self.app.pump.mark()
         return self.section("Look", ft.Icons.PALETTE_OUTLINED,
                             self.row("Theme", self.dropdown("paper", ["Black", "White"], 160, after=theme)),
+                            self.row("Menu icons", self.dropdown("menu_icons", ["Black and white", "Colored"], 200, after=menu)),
                             self.row("Cover size in grids", self.dropdown("lib_size", ["S", "M", "L"], 100)),
                             self.switch("start_fullscreen", "Start in full screen"),
                             self.switch("group_dupes", "Show the same series from different sources as one card"),

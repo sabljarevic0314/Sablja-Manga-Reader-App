@@ -3,6 +3,17 @@
 All notable changes to Sablja Reader are listed here. The app version is shown in
 **Settings → Updates**.
 
+## 2.7.0 — 2026-12-29
+
+### Added
+
+- Settings → Look → Menu icons: black and white (the new default) or colored.
+
+### Changed
+
+- The top bar is part of the page and the menu reaches the top edge. Minimize, maximize and close are plain buttons
+  that light up under the mouse, red for close.
+
 ## 2.6.0 — 2026-12-28
 
 ### Added

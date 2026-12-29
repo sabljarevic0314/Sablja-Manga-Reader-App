@@ -66,9 +66,9 @@ class ReaderView:
             self.auto_btn, self.enh_btn, self.chs_btn, self.prev, self.next,
             ft.IconButton(ft.Icons.FULLSCREEN, tooltip="Full screen", on_click=lambda e: self.app.toggle_full()),
             ft.IconButton(ft.Icons.VERTICAL_ALIGN_TOP, tooltip="Hide this bar", on_click=lambda e: self.toggle_bar()),
-            ft.Container(window_buttons(app), padding=ft.Padding.only(left=8, right=8)),
+            window_buttons(app),
         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            height=BAR_H, padding=ft.Padding.symmetric(horizontal=8), bgcolor=ft.Colors.SURFACE_CONTAINER_LOW)
+            height=BAR_H, padding=ft.Padding.symmetric(horizontal=8), bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST)
         self.body = ft.Container(expand=True)
         self.hint = ft.Container(ft.Text("", color="#ffffff", size=13), bgcolor="#cc000000", border_radius=20,
                                  padding=ft.Padding.symmetric(horizontal=14, vertical=8), opacity=0, animate_opacity=300)
